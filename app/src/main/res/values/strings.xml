@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ravu Rider</string>
+    <string name="brand">Ravu</string>
+    <string name="notifications">Notifications</string>
+    <string name="pickup">Choose pickup location</string>
+    <string name="title">Where are you headed?</string>
+    <string name="subtitle">Choose your destination to get a fare.</string>
+    <string name="search">Search destination</string>
+    <string name="schedule">Schedule a ride</string>
+    <string name="saved">Saved places</string>
+    <string name="home_place">Home</string>
+    <string name="work">Work</string>
+    <string name="see_all">See all</string>
+    <string name="explore">Explore Ravu</string>
+    <string name="market">Marketplace</string>
+    <string name="shops">Shops &amp; offers</string>
+    <string name="services">Services</string>
+    <string name="provider">Find a provider</string>
+    <string name="refer">Refer &amp; Earn</string>
+    <string name="home">Home</string>
+    <string name="trips">Trips</string>
+    <string name="wallet">Wallet</string>
+    <string name="account">Account</string>
+    <string name="preview">Staging preview · secure sign-in is the next milestone.</string>
+    <string name="dev_preview">Development preview · no bookings or personal data.</string>
+    <string name="config_missing">API address is missing or invalid.</string>
+    <string name="connecting">Checking connection…</string>
+    <string name="offline">Connection unavailable.</string>
+    <string name="retry">Retry</string>
+    <string name="pending">This feature will be available after secure sign-in and service integration.</string>
+    <string name="wallet_pending">Wallet balances and transfers require an approved payment integration.</string>
+    <string name="close">Close</string>
+    <string name="trips_pending">Your trips will appear here after secure sign-in.</string>
+    <string name="account_pending">Secure phone sign-in is the next milestone.</string>
+    <string name="en">EN</string>
+    <string name="sw">SW</string>
+</resources>
