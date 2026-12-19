@@ -8,6 +8,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.time.Instant
+import tz.co.ravu.rider.booking.*
 import java.util.concurrent.TimeUnit
 
 /** Only constructed from EndpointPolicy in the running app. Tests use a local MockWebServer. */
@@ -16,12 +17,13 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
     private val jsonMedia = "application/json".toMediaType()
 
-    private fun request(method: String, path: String, token: String?, body: RequestBody?): Request {
-        val url = base?.newBuilder()?.apply { path.split('/').forEach { addPathSegment(it) } }?.build()
+    private fun request(method: String, path: String, token: String?, body: RequestBody?, query: Map<String, String> = emptyMap(), key: String? = null): Request {
+        val url = base?.newBuilder()?.apply { path.split('/').forEach { addPathSegment(it) }; query.forEach { (name, value) -> addQueryParameter(name, value) } }?.build()
             ?: throw IdentityException(IdentityError.Unconfigured)
         return Request.Builder().url(url).header("Accept", "application/json")
-            .header("User-Agent", "RavuRider/0.2.0").apply {
+            .header("User-Agent", "RavuRider/0.3.0").apply {
                 token?.let { header("Authorization", "Bearer $it") }
+                key?.let { header("Idempotency-Key", it) }
             }.method(method, body).build()
     }
 
@@ -36,10 +38,10 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         return IdentityException(kind, response.header("Retry-After")?.toLongOrNull()?.coerceIn(0, 3600) ?: 0)
     }
 
-    private suspend fun send(method: String, path: String, token: String? = null, body: RequestBody? = null): JsonObject = withContext(Dispatchers.IO) {
+    private suspend fun send(method: String, path: String, token: String? = null, body: RequestBody? = null, query: Map<String, String> = emptyMap(), key: String? = null): JsonObject = withContext(Dispatchers.IO) {
         try {
             val payload = body ?: if (method == "POST" || method == "PATCH") "{}".toRequestBody(jsonMedia) else null
-            http.newCall(request(method, path, token, payload)).execute().use { response ->
+            http.newCall(request(method, path, token, payload, query, key)).execute().use { response ->
                 if (!response.isSuccessful) throw failure(response)
                 val content = response.body ?: throw IdentityException(IdentityError.BadResponse)
                 if (content.contentType()?.subtype != "json" || content.source().request(1_048_577L)) throw IdentityException(IdentityError.BadResponse)
@@ -93,6 +95,52 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         if (!result.flag("valid")) throw IdentityException(IdentityError.Invalid)
         return result.flag("sessions_revoked")
     }
+    private suspend fun allPages(path: String, token: String, filters: Map<String, String> = emptyMap()): List<JsonObject> {
+        val results = mutableListOf<JsonObject>()
+        var page = 1
+        var last: Int
+        do {
+            val response = send("GET", path, token, query = filters + mapOf("page" to page.toString(), "per_page" to "100"))
+            val data = response["data"] as? JsonArray ?: throw IdentityException(IdentityError.BadResponse)
+            results.addAll(data.map { it as? JsonObject ?: throw IdentityException(IdentityError.BadResponse) })
+            val meta = response.child("meta")
+            last = meta.integer("last_page")
+            if (meta.integer("page") != page || last !in 1..100) throw IdentityException(IdentityError.BadResponse)
+            page++
+        } while (page <= last)
+        return results
+    }
+
+    suspend fun areas(token: String) = allPages("operating-areas", token).mapNotNull(::readArea)
+
+    suspend fun products(token: String, area: OperatingArea) =
+        allPages("ride-products", token, mapOf("area_code" to area.code)).mapNotNull { readProduct(it, area) }
+
+    suspend fun savedPlaces(token: String, userId: String) =
+        allPages("saved-places", token).map { readPlace(it, userId) }
+
+    suspend fun savePlace(token: String, userId: String, label: String, point: PlacePoint, key: String): SavedPlace {
+        val body = buildJsonObject { put("label", label); put("address", point.address); put("latitude", point.latitude); put("longitude", point.longitude) }
+        val response = send("POST", "saved-places", token, body.toString().toRequestBody(jsonMedia), key = key)
+        return readPlace(response.child("data"), userId)
+    }
+
+    suspend fun deletePlace(token: String, id: String) {
+        if (!id.matches(Regex("[0-9]+"))) throw IdentityException(IdentityError.Invalid)
+        if (!send("DELETE", "saved-places/$id", token).child("data").flag("deleted")) throw IdentityException(IdentityError.BadResponse)
+    }
+
+    suspend fun vehicleFare(token: String, userId: String, area: OperatingArea, product: RideProduct,
+                            pickup: PlacePoint, destination: PlacePoint, key: String): VehicleFare {
+        val body = buildJsonObject {
+            put("pickup_address", pickup.address); put("pickup_latitude", pickup.latitude); put("pickup_longitude", pickup.longitude)
+            put("destination_address", destination.address); put("destination_latitude", destination.latitude); put("destination_longitude", destination.longitude)
+            put("area_code", area.code); put("vehicle_type", product.vehicle)
+        }
+        return readFare(send("POST", "fare-quotes", token, body.toString().toRequestBody(jsonMedia), key = key).child("data"),
+            userId, pickup, destination)
+    }
+
     suspend fun uploadPhoto(token: String, bytes: ByteArray, mime: String) {
         if (bytes.size > 5 * 1024 * 1024 || mime !in setOf("image/jpeg", "image/png", "image/webp")) throw IdentityException(IdentityError.Invalid)
         val body = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", "avatar", bytes.toRequestBody(mime.toMediaType())).build()

@@ -22,7 +22,7 @@ class RiderHomeScreenshotTest(private val language: String, private val fontScal
 
     @Test fun home() {
         paparazzi.snapshot(name = "rider_home_${language}_${fontScale}") {
-            RiderApp(ConnectionStatus.Available, onRetry = {}, accountContent = { _, _ -> })
+            RiderApp(ConnectionStatus.Available, onRetry = {}, accountContent = { _, _, _ -> })
         }
     }
 

@@ -42,8 +42,8 @@ internal fun OnboardingContent(page: Int, onNext: () -> Unit, onSignIn: () -> Un
     val copy = onboardingPages[page]
     RavuTheme {
         Surface(color = C.White, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.background(C.Navy).verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().heightIn(min = 365.dp).background(C.Navy)) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 389.dp).background(C.Navy)) {
                     Image(painterResource(R.drawable.onboarding_mountain), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize())
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(C.Navy.copy(alpha = .15f), C.Navy.copy(alpha = .35f)))))
@@ -64,7 +64,7 @@ internal fun OnboardingContent(page: Int, onNext: () -> Unit, onSignIn: () -> Un
                         Spacer(Modifier.height(20.dp))
                     }
                 }
-                Surface(color = C.White, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = C.White, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), modifier = Modifier.fillMaxWidth().offset(y = (-24).dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).navigationBarsPadding()) {
                         when (page) {
                             0 -> Image(painterResource(R.drawable.ravu_vehicle), null, modifier = Modifier.fillMaxWidth().height(224.dp), contentScale = ContentScale.Fit)

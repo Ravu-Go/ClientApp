@@ -56,13 +56,21 @@ private enum class RiderTab(@param:StringRes val label: Int, val icon: ImageVect
 }
 
 @Composable
-fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: String = "Home", accountContent: (@Composable (Boolean, (Boolean) -> Unit) -> Unit)? = null) {
+fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: String = "Home", bookingContent: (@Composable (Int, () -> Unit) -> Unit)? = null, accountContent: (@Composable (Boolean, (Boolean) -> Unit, (Int) -> Unit) -> Unit)? = null) {
     RavuTheme {
         var selected by rememberSaveable { mutableStateOf(initialTab) }
         val tab = RiderTab.valueOf(selected)
         var editing by rememberSaveable { mutableStateOf(false) }
         var notice by rememberSaveable { mutableStateOf<Int?>(null) }
-        val open: (Int) -> Unit = { notice = it }
+        var bookingEntry by rememberSaveable { mutableStateOf<Int?>(null) }
+        val open: (Int) -> Unit = { feature ->
+            if (bookingContent != null && feature in setOf(R.string.search, R.string.pickup, R.string.schedule, R.string.home_place, R.string.work, R.string.see_all, R.string.profile_saved_locations)) bookingEntry = feature
+            else notice = feature
+        }
+        if (bookingEntry != null && bookingContent != null) {
+            bookingContent(requireNotNull(bookingEntry)) { bookingEntry = null }
+            return@RavuTheme
+        }
         Surface(color = C.White, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(top = 16.dp)) {
                 Column(
@@ -75,7 +83,7 @@ fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: Stri
                         RiderTab.Home -> Home(connection, onRetry, open, accountContent != null)
                         RiderTab.Trips -> TripsPlaceholder()
                         RiderTab.Wallet -> WalletPlaceholder(open)
-                        RiderTab.Account -> if (accountContent != null) accountContent(editing) { editing = it } else TabNotice(R.string.account, R.string.account_pending)
+                        RiderTab.Account -> if (accountContent != null) accountContent(editing, { editing = it }, open) else TabNotice(R.string.account, R.string.account_pending)
                     }
                 }
                 if (!editing) BottomTabs(tab) { selected = it.name }

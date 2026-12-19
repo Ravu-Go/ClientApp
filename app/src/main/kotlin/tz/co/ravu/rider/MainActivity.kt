@@ -15,6 +15,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import tz.co.ravu.rider.identity.*
+import tz.co.ravu.rider.booking.BookingFlow
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -90,7 +91,7 @@ class MainActivity : AppCompatActivity() {
                 IdentityPhase.Phone -> if (seen) PhoneContent(state, now, identity::sendCode, onBack = { welcomePage = 2; seen = false })
                     else OnboardingContent(welcomePage, { if (welcomePage < 2) welcomePage++ else finishWelcome() }, finishWelcome)
                 IdentityPhase.Otp -> OtpContent(state, now, identity::verify, identity::resend, identity::editPhone)
-                IdentityPhase.Ready -> RiderApp(connection, model::refresh) { editing, setEditing -> AccountPanel(state, identity, editing, setEditing) }
+                IdentityPhase.Ready -> RiderApp(connection, model::refresh, bookingContent = { entry, close -> BookingFlow(entry, identity.bookingRepository, identity::restore, close) }) { editing, setEditing, open -> AccountPanel(state, identity, editing, setEditing, open) }
             }
         }
     }
