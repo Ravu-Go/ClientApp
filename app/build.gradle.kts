@@ -17,8 +17,8 @@ android {
         applicationId = "tz.co.ravu.rider"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     flavorDimensions += "environment"
     productFlavors {
@@ -32,7 +32,7 @@ android {
             dimension = "environment"
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
-            buildConfigField("String", "API_BASE_URL", literal(apiUrl("staging")))
+            buildConfigField("String", "API_BASE_URL", literal(apiUrl("staging").ifEmpty { "https://staging-api.ravultd.com/api/v1/" }))
         }
     }
     compileOptions {

@@ -8,7 +8,7 @@ Native Kotlin and Jetpack Compose foundation. Rider has its own reusable mobile 
 ./gradlew :app:testStagingDebugUnitTest :app:lintStagingDebug :app:assembleStagingDebug -Pravu.apiBaseUrl.staging=https://staging-api.ravultd.com/api/v1/
 ```
 
-Optionally run `:app:assembleDevDebug` for the emulator. Staging only uses the HTTPS staging origin and never follows redirects to production. No production variant or signing credentials are configured. The only network operation is the read-only health check. The ride-first Home supports English/Kiswahili, scrollable layout, navigation and an explicit foundation notice. Phone identity, booking, payments, and supported ecosystem features are upcoming.
+Optionally run `:app:assembleDevDebug` for the emulator. Staging only uses the HTTPS staging origin and never follows redirects to production. No production variant or signing credentials are configured. Rider identity supports phone registration and sign-in, six-digit OTP, encrypted rotating sessions, profile editing, verified contact changes and private profile photos. The app validates the Rider account before opening Home. Booking, payments and ecosystem features are upcoming. Interface languages are English and Kiswahili.
 
 See [screen map](docs/screen-map.md) and [gap list](docs/gap-list.md).
 
@@ -16,10 +16,14 @@ Native visual checks use Paparazzi: `./gradlew :app:verifyPaparazziStagingDebug`
 
 ## Current staging preview
 
+<img src="app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_signin%5D_signin_en.png" alt="Rider sign-in" width="260" /> <img src="app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_verify%5D_verify_en.png" alt="Rider OTP" width="260" />
+
+[Registration](app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_register%5D_register_en.png) · [Profile edit](app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_profile%5D_profile_en.png)
+
 <img src="app/src/test/snapshots/images/tz.co.ravu.rider_RiderHomeScreenshotTest_home%5Ben_1%5D_rider_home_en_1.0.png" alt="Rider Home staging preview" width="260" />
 
 [Swahili Home](app/src/test/snapshots/images/tz.co.ravu.rider_RiderHomeScreenshotTest_home%5Bsw_1%5D_rider_home_sw_1.0.png) · [200% text](app/src/test/snapshots/images/tz.co.ravu.rider_RiderHomeScreenshotTest_home%5Ben_2%5D_rider_home_en_2.0.png)
 
 ## Local validation
 
-Staging foundation: 7 tests passed (4 API boundary tests, 3 native snapshot comparisons), Android lint 0 errors, and staging debug APK built. The secret scan found no leaks. Physical-device acceptance and mobile staging access remain pending.
+Milestone 2 local gate covers four API boundary tests, eight identity tests and nine native snapshots. The API identity, session and account suite passed 30 tests and 187 assertions on local PostgreSQL/PostGIS with Redis. Staging health returned HTTP 200 JSON, unauthenticated account access returned 401 JSON, and an invalid phone challenge returned 422 JSON. Physical-device Keystore acceptance and real SMS delivery remain pending.
