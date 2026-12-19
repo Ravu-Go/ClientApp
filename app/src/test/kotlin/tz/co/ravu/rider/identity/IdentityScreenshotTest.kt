@@ -8,6 +8,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import tz.co.ravu.rider.R
+import tz.co.ravu.rider.RiderApp
+import tz.co.ravu.rider.ConnectionStatus
 
 @RunWith(Parameterized::class)
 class IdentityScreenshotTest(private val language: String, private val screen: String) {
@@ -20,13 +22,20 @@ class IdentityScreenshotTest(private val language: String, private val screen: S
     @Test fun identity() {
         paparazzi.snapshot(name = "${screen}_$language") {
             when (screen) {
-                "signin" -> PhoneContent(IdentityState(phase = IdentityPhase.Phone), 0, onSend = {})
-                "register" -> PhoneContent(IdentityState(phase = IdentityPhase.Phone, draft = LoginDraft(registration = true)), 0, onSend = {})
+                "welcome" -> OnboardingContent(0, {}, {})
+                "sharing" -> OnboardingContent(1, {}, {})
+                "safety" -> OnboardingContent(2, {}, {})
+                "signin" -> PhoneContent(IdentityState(phase = IdentityPhase.Phone), 0, onSend = {}, onBack = {})
+                "register" -> PhoneContent(IdentityState(phase = IdentityPhase.Phone, draft = LoginDraft(registration = true)), 0, onSend = {}, onBack = {})
                 "verify" -> OtpContent(IdentityState(phase = IdentityPhase.Otp, draft = LoginDraft(phone = "+255712345678"),
                     pending = PendingCode("synthetic", 300000, 60000)), 0, {}, {}, {})
-                else -> IdentityPage(R.string.profile_edit) {
-                    EditProfileFields(RiderProfile("42", "Example Rider", "+255712345678", null, true, false,
-                        language, false, false, false), false, { _, _, _, _ -> }, {})
+                "account" -> RiderApp(ConnectionStatus.Available, {}, initialTab = "Account") { _, _ ->
+                    AccountOverview(RiderProfile("42", "Example Rider", "+255712345678", null, true, false, language, false, false, false), null, {}, {})
+                }
+                "error" -> OtpContent(IdentityState(phase = IdentityPhase.Otp, draft = LoginDraft(phone = "+255712345678"), pending = PendingCode("synthetic", 300000, 0), error = IdentityError.Invalid), 0, {}, {}, {})
+                else -> IdentityPage(R.string.profile_edit, back = {}) {
+                    ProfileForm(RiderProfile("42", "Example Rider", "+255712345678", "rider@example.com", true, false,
+                        language, false, false, false), null, false, {}, {}, {}, {})
                 }
             }
         }
@@ -35,6 +44,6 @@ class IdentityScreenshotTest(private val language: String, private val screen: S
     companion object {
         @JvmStatic @Parameterized.Parameters(name = "{0}_{1}")
         fun states() = listOf(arrayOf("en", "signin"), arrayOf("sw", "signin"), arrayOf("en", "register"),
-            arrayOf("en", "verify"), arrayOf("sw", "verify"), arrayOf("en", "profile"))
+            arrayOf("en", "verify"), arrayOf("sw", "verify"), arrayOf("en", "profile"), arrayOf("en", "account"), arrayOf("sw", "profile"), arrayOf("en", "welcome"), arrayOf("en", "sharing"), arrayOf("en", "safety"), arrayOf("en", "error"))
     }
 }

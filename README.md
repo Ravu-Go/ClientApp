@@ -16,6 +16,8 @@ Native visual checks use Paparazzi: `./gradlew :app:verifyPaparazziStagingDebug`
 
 ## Current staging preview
 
+Rider follows the approved Figma frame hierarchy. Onboarding, sign-in, OTP, Home, Account, Edit profile and the Trips and Wallet shells use the original exported brand and onboarding artwork. The native snapshots include English and Kiswahili frames and accessibility text scaling.
+
 <img src="app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_signin%5D_signin_en.png" alt="Rider sign-in" width="260" /> <img src="app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_verify%5D_verify_en.png" alt="Rider OTP" width="260" />
 
 [Registration](app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_register%5D_register_en.png) · [Profile edit](app/src/test/snapshots/images/tz.co.ravu.rider.identity_IdentityScreenshotTest_identity%5Ben_profile%5D_profile_en.png)
@@ -26,4 +28,4 @@ Native visual checks use Paparazzi: `./gradlew :app:verifyPaparazziStagingDebug`
 
 ## Local validation
 
-Milestone 2 local gate covers four API boundary tests, eight identity tests and nine native snapshots. The API identity, session and account suite passed 30 tests and 187 assertions on local PostgreSQL/PostGIS with Redis. Staging health returned HTTP 200 JSON, unauthenticated account access returned 401 JSON, and an invalid phone challenge returned 422 JSON. Physical-device Keystore acceptance and real SMS delivery remain pending.
+Milestone 2 local gate covers four API boundary tests, eight identity tests and native visual snapshots. The API identity, session and account suite passed 30 tests and 187 assertions on local PostgreSQL/PostGIS with Redis. Staging health returned HTTP 200 JSON, unauthenticated account access returned 401 JSON, and an invalid phone challenge returned 422 JSON. Physical-device Keystore acceptance and real SMS delivery remain pending. Design comparison uses native previews and Figma layer dimensions; final device acceptance remains pending.

@@ -4,14 +4,18 @@ Design source: Ravu Client Share Ride App in the authorized Figma workspace. The
 
 | Screen | Design node(s) | Milestone | Status |
 | --- | --- | --- | --- |
-| Home English/Swahili | 525:2, 525:7 | 1 | Ride-first layout and API connection/error states |
-| My Trips | 14:697 | 5 | Route with explicit sign-in requirement |
-| Wallet | 14:190 | 6 | Route, unavailable until payment contract |
-| Account | 14:272 | 2 | Authenticated profile, photo, consent, language, accessibility and verified contact changes |
-| Welcome / sign-in / OTP | 14:506, 14:1107, 14:1155, 14:10, 71:2, 71:221 | 2 | Phone sign-in, registration and masked six-digit OTP with expiry and resend; native English/Kiswahili snapshots |
+| Home English/Swahili | 525:2, 525:7, 525:117 | 1 | Ride-first layout, original passenger card artwork and offline recovery |
+| My Trips | 14:697 | 5 | Figma heading and past/upcoming shell; server history pending |
+| Wallet | 14:190 | 6 | Figma wallet shell, cash default; unavailable balances and transfers |
+| Account | 14:272, 71:437, 71:603 | 2 | Account menu, separate profile editor and persisted save confirmation; additional preferences and contact verification |
+| Welcome / sign-in / OTP | 14:506, 14:1107, 14:1155, 14:10, 71:2, 71:221 | 2 | Three original onboarding layouts and artwork, Figma-styled phone sign-in, registration extension and six-digit OTP states |
 | Destination / ride choice / confirmation / schedule | 14:53, 14:904, 14:637, 14:364 | 3 | Planned |
 | Driver arriving / live trip / safety | 14:767, 14:836, 14:416 | 4 | Planned |
 | Completion | 14:134 | 5 | Planned |
 | Market, Services, referrals | 314:12228, 525:2 | 6 | Planned |
 
-Ride-first Home is provisionally adopted. Earlier marketplace-first navigation and Services-first Home remain alternatives pending owner sign-off. Native status and navigation bars are platform-owned. Location is unknown until location permission and place selection land; the preview notice is visible. Hero pattern and launcher use native approximations pending approved artwork. Local native snapshots in English, Kiswahili and at 200% font size were rendered and inspected against the Home layout. At large font sizes, navigation uses two columns and Explore cards stack. Owner visual sign-off and physical-device acceptance remain pending.
+Ride-first Home is provisionally adopted. Earlier marketplace-first navigation and Services-first Home remain alternatives pending owner sign-off. Native status and navigation bars are platform-owned. Location is unknown until location permission and place selection land. The brand pattern uses the exported passenger graphic, while launcher artwork remains pending. Local native snapshots in English, Kiswahili and at 200% font size were rendered and inspected against the Home layout. At large font sizes, navigation uses two columns and Explore cards stack. Owner visual sign-off and physical-device acceptance remain pending.
+
+## Original artwork and live-state differences
+
+The onboard mountain (14:1113), vehicle (14:526), ride sharing photo (14:1131), safety portrait (14:1180), safety map (14:1187) and shared Ravu passenger card pattern were exported as isolated design layers through Figma. The white wordmark is the existing Ravu brand asset. The onboarding map is illustrative artwork only. Compose owns every interactive control. Sample wallet balances, trip entries, fare amounts, mock account identity and prototype-only success messages are excluded. Android renders system bars, accessibility scaling and keyboard insets. Registration, live OTP expiry, secure contact proof and preferences use matching design tokens to cover states beyond the prototype. Google/Apple and legal destinations remain unavailable until configured.
