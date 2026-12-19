@@ -1,0 +1,152 @@
+package tz.co.ravu.rider.identity
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
+import java.time.Clock
+import java.time.Instant
+
+/** All token exchanges and authenticated actions share one lock, preventing refresh races. */
+class IdentityRepository(private val api: RiderApi, private val storage: SessionStorage, private val clock: Clock = Clock.systemUTC()) {
+    private val lock = Mutex()
+    private suspend fun <T> locked(action: suspend () -> T): T = withContext(Dispatchers.IO) {
+        lock.withLock { action() }
+    }
+    suspend fun challenge(phone: String, registration: Registration? = null) = api.challenge(phone, registration)
+
+    private fun sessionFrom(data: JsonObject, expectedId: String? = null): RiderSession {
+        try {
+            val profile = readRider(data.child("user"))
+            if (!profile.phoneVerified || data.flag("mfa_enrollment_required") || expectedId != null && profile.id != expectedId) throw IdentityException(IdentityError.Forbidden)
+            val issued = RiderSession(data.required("token"), data.required("refresh_token"), Instant.parse(data.required("expires_at")),
+                Instant.parse(data.required("refresh_expires_at")), profile.id)
+            if (issued.refreshExpiry <= clock.instant()) throw IdentityException(IdentityError.SessionLost)
+            return issued
+        } catch (error: IdentityException) { throw error }
+        catch (_: RuntimeException) { throw IdentityException(IdentityError.BadResponse) }
+    }
+
+    private suspend fun persist(data: JsonObject, expectedId: String? = null): RiderSession {
+        try {
+            val session = sessionFrom(data, expectedId)
+            storage.save(session)
+            return session
+        } catch (error: IdentityException) {
+            // A wrong-role or unpersistable issued session must never be retained.
+            data.string("token")?.let { token -> runCatching { api.logout(token) } }
+            storage.clear()
+            throw error
+        }
+    }
+
+    suspend fun verify(id: String, code: String): RiderProfile = locked {
+        val session = persist(api.verify(id, code))
+        loadProfile(session)
+    }
+
+    private suspend fun current(): RiderSession {
+        val session = storage.read() ?: throw IdentityException(IdentityError.SessionLost)
+        if (!session.refreshExpiry.isAfter(clock.instant())) {
+            storage.clear()
+            throw IdentityException(IdentityError.SessionLost)
+        }
+        if (session.accessExpiry.isAfter(clock.instant().plusSeconds(30))) return session
+        return try {
+            persist(api.refresh(session.refresh), session.userId)
+        } catch (error: IdentityException) {
+            // An ambiguous refresh may have consumed the one-time credential. Require sign-in instead of retrying it.
+            if (error.reason == IdentityError.RateLimited) throw error
+            storage.clear()
+            throw IdentityException(IdentityError.SessionLost)
+        }
+    }
+
+    private suspend fun loadProfile(session: RiderSession): RiderProfile {
+        try {
+            return api.profile(session.access).also {
+                if (!it.phoneVerified || it.id != session.userId) throw IdentityException(IdentityError.Forbidden)
+            }
+        } catch (error: IdentityException) {
+            if (error.reason in setOf(IdentityError.Unauthorized, IdentityError.Forbidden)) {
+                storage.clear()
+                throw IdentityException(IdentityError.SessionLost)
+            }
+            throw error
+        }
+    }
+
+    suspend fun needsRefresh(): Boolean = locked {
+        val session = storage.read() ?: return@locked true
+        !session.accessExpiry.isAfter(clock.instant().plusSeconds(30))
+    }
+
+    suspend fun restore(): RiderProfile? = locked {
+        if (storage.read() == null) return@locked null
+        loadProfile(current())
+    }
+
+    private suspend fun <T> authorized(action: suspend (RiderSession) -> T): T = locked {
+        val session = current()
+        try {
+            action(session)
+        } catch (error: IdentityException) {
+            if (error.reason in setOf(IdentityError.Unauthorized, IdentityError.Forbidden)) {
+                storage.clear()
+                throw IdentityException(IdentityError.SessionLost)
+            }
+            throw error
+        }
+    }
+
+    suspend fun update(name: String, locale: String, marketing: Boolean, whatsapp: Boolean): RiderProfile = authorized { session ->
+        api.update(session.access, name, locale, marketing, whatsapp)
+        loadProfile(session)
+    }
+
+    suspend fun updateAccessibility(notes: String): RiderProfile = authorized { session ->
+        api.updateAccessibility(session.access, notes)
+        loadProfile(session)
+    }
+
+    suspend fun contactChallenge(channel: String, target: String, proofId: String?, proofCode: String?) = authorized {
+        api.contactChallenge(it.access, channel, target, proofId, proofCode)
+    }
+
+    /** A changed contact revokes this token family at the API, so return to sign-in. */
+    suspend fun verifyContact(id: String, code: String): RiderProfile? = authorized { session ->
+        if (api.verifyContact(session.access, id, code)) {
+            storage.clear()
+            null
+        } else loadProfile(session)
+    }
+
+    suspend fun photo(id: String): ByteArray = authorized { session ->
+        if (id != session.userId) throw IdentityException(IdentityError.Forbidden)
+        api.photo(session.access, id)
+    }
+
+    suspend fun uploadPhoto(bytes: ByteArray, mime: String): RiderProfile = authorized { session ->
+        api.uploadPhoto(session.access, bytes, mime)
+        loadProfile(session)
+    }
+
+    suspend fun removePhoto(): RiderProfile = authorized { session ->
+        api.removePhoto(session.access)
+        loadProfile(session)
+    }
+
+    /** Clear locally even if the revocation request cannot be confirmed. */
+    suspend fun signOut(): Boolean = locked {
+        try {
+            val session = current()
+            api.logout(session.access)
+            true
+        } catch (_: IdentityException) {
+            false
+        } finally {
+            storage.clear()
+        }
+    }
+}

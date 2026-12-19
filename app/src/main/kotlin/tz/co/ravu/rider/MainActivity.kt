@@ -1,6 +1,18 @@
 package tz.co.ravu.rider
 
 import android.os.Bundle
+import android.os.SystemClock
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import tz.co.ravu.rider.identity.*
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -31,7 +43,44 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val model: RiderViewModel = viewModel()
-            RiderApp(model.connection.collectAsStateWithLifecycle().value, model::refresh)
+            val identity: IdentityViewModel = viewModel()
+            val state by identity.state.collectAsStateWithLifecycle()
+            val connection by model.connection.collectAsStateWithLifecycle()
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            DisposableEffect(lifecycle, identity) {
+                val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_START) identity.resume() }
+                lifecycle.addObserver(observer)
+                onDispose { lifecycle.removeObserver(observer) }
+            }
+            var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+            LaunchedEffect(state.phase) {
+                while (true) {
+                    now = SystemClock.elapsedRealtime()
+                    if (state.phase == IdentityPhase.Ready) { delay(60_000); identity.checkExpiry() }
+                    else delay(1000)
+                }
+            }
+            val locale = LocalConfiguration.current.locales[0].language
+            LaunchedEffect(state.profile?.locale) {
+                state.profile?.locale?.let {
+                    if (it != locale) AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it))
+                }
+            }
+            when (state.phase) {
+                IdentityPhase.Restoring -> IdentityPage(R.string.auth_welcome) {
+                    CircularProgressIndicator()
+                    Text(stringResource(R.string.auth_restoring))
+                }
+                IdentityPhase.Locked -> IdentityPage(R.string.auth_welcome) {
+                    Text(stringResource(R.string.auth_locked))
+                    IdentityNoticeView(state.error, state.notice)
+                    IdentityButton(R.string.retry, !state.busy, identity::restore)
+                    TextButton(onClick = identity::startOver, enabled = !state.busy) { Text(stringResource(R.string.auth_login)) }
+                }
+                IdentityPhase.Phone -> PhoneContent(state, now, identity::sendCode)
+                IdentityPhase.Otp -> OtpContent(state, now, identity::verify, identity::resend, identity::editPhone)
+                IdentityPhase.Ready -> RiderApp(connection, model::refresh) { AccountPanel(state, identity) }
+            }
         }
     }
 }

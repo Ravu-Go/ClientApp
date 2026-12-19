@@ -55,7 +55,7 @@ private enum class RiderTab(@param:StringRes val label: Int, val icon: ImageVect
 }
 
 @Composable
-fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit) {
+fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, accountContent: (@Composable () -> Unit)? = null) {
     RavuTheme {
         var selected by rememberSaveable { mutableStateOf(RiderTab.Home.name) }
         val tab = RiderTab.valueOf(selected)
@@ -70,10 +70,10 @@ fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit) {
                 ) {
                     Header { open(R.string.notifications) }
                     when (tab) {
-                        RiderTab.Home -> Home(connection, onRetry, open)
+                        RiderTab.Home -> Home(connection, onRetry, open, accountContent != null)
                         RiderTab.Trips -> TabNotice(R.string.trips, R.string.trips_pending)
                         RiderTab.Wallet -> TabNotice(R.string.wallet, R.string.wallet_pending)
-                        RiderTab.Account -> TabNotice(R.string.account, R.string.account_pending)
+                        RiderTab.Account -> if (accountContent != null) accountContent() else TabNotice(R.string.account, R.string.account_pending)
                     }
                 }
                 BottomTabs(tab) { selected = it.name }
@@ -119,7 +119,7 @@ private fun Header(onNotifications: () -> Unit) {
 }
 
 @Composable
-private fun Home(connection: ConnectionStatus, onRetry: () -> Unit, open: (Int) -> Unit) {
+private fun Home(connection: ConnectionStatus, onRetry: () -> Unit, open: (Int) -> Unit, signedIn: Boolean) {
     ActionRow(R.string.pickup, RiderIcons.Pin, open, outlined = true)
     DestinationCard { open(R.string.search) }
     ActionRow(R.string.schedule, RavuIcons.Clock, open)
@@ -145,7 +145,7 @@ private fun Home(connection: ConnectionStatus, onRetry: () -> Unit, open: (Int) 
         }
     }
     ActionRow(R.string.refer, RavuIcons.Person, open, arrow = true)
-    FoundationNotice(connection, onRetry)
+    FoundationNotice(connection, onRetry, signedIn)
 }
 
 @Composable
@@ -215,9 +215,9 @@ private fun ExploreCard(@StringRes title: Int, @StringRes description: Int, icon
     }
 }
 @Composable
-private fun FoundationNotice(connection: ConnectionStatus, onRetry: () -> Unit) {
+private fun FoundationNotice(connection: ConnectionStatus, onRetry: () -> Unit, signedIn: Boolean) {
     Column(Modifier.fillMaxWidth().background(C.Surface, RoundedCornerShape(12.dp)).padding(12.dp)) {
-        Text(stringResource(if (BuildConfig.FLAVOR == "dev") R.string.dev_preview else R.string.preview),
+        Text(stringResource(if (signedIn) R.string.home_next else if (BuildConfig.FLAVOR == "dev") R.string.dev_preview else R.string.preview),
             style = T.Supporting, color = C.Ink)
         when (connection) {
             ConnectionStatus.NotConfigured -> Text(stringResource(R.string.config_missing), style = T.Supporting, color = C.Error)
