@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ravu Abiria</string>
+    <string name="brand">Ravu</string>
+    <string name="notifications">Arifa</string>
+    <string name="pickup">Chagua eneo la kupandia</string>
+    <string name="title">Unaenda wapi?</string>
+    <string name="subtitle">Chagua mahali unapopenda.</string>
+    <string name="search">Tafuta unakoenda</string>
+    <string name="schedule">Panga safari</string>
+    <string name="saved">Maeneo uliyohifadhi</string>
+    <string name="home_place">Nyumbani</string>
+    <string name="work">Kazini</string>
+    <string name="see_all">Zote</string>
+    <string name="explore">Huduma za kila siku</string>
+    <string name="market">Soko</string>
+    <string name="shops">Maduka na ofa</string>
+    <string name="services">Huduma</string>
+    <string name="provider">Tafuta mtoa huduma</string>
+    <string name="refer">Alika na ujipatie zawadi</string>
+    <string name="home">Mwanzo</string>
+    <string name="trips">Safari</string>
+    <string name="wallet">Pochi</string>
+    <string name="account">Akaunti</string>
+    <string name="preview">Hakikisho la majaribio · kuingia kwa usalama ni hatua inayofuata.</string>
+    <string name="dev_preview">Hakikisho la maendeleo · hakuna kuagiza safari au data binafsi.</string>
+    <string name="config_missing">Anwani ya API haipo au si sahihi.</string>
+    <string name="connecting">Inakagua muunganisho…</string>
+    <string name="offline">Muunganisho haupatikani.</string>
+    <string name="retry">Jaribu tena</string>
+    <string name="pending">Kipengele hiki kitapatikana baada ya kuingia kwa usalama na kuunganisha huduma.</string>
+    <string name="wallet_pending">Salio na uhamisho wa pesa vinahitaji muunganisho wa malipo ulioidhinishwa.</string>
+    <string name="close">Funga</string>
+    <string name="trips_pending">Safari zako zitaonekana hapa baada ya kuingia kwa usalama.</string>
+    <string name="account_pending">Kuingia kwa simu kwa usalama ni hatua inayofuata.</string>
+    <string name="en">EN</string>
+    <string name="sw">SW</string>
+</resources>
