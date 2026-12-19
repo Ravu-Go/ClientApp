@@ -5,6 +5,8 @@ import android.os.SystemClock
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.*
@@ -66,6 +68,14 @@ class MainActivity : AppCompatActivity() {
                     if (it != locale) AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it))
                 }
             }
+            val context = LocalContext.current
+            val onboarding = remember { context.getSharedPreferences("ravu_onboarding", MODE_PRIVATE) }
+            var seen by rememberSaveable { mutableStateOf(onboarding.getBoolean("completed", false)) }
+            var welcomePage by rememberSaveable { mutableIntStateOf(0) }
+            val finishWelcome = {
+                onboarding.edit().putBoolean("completed", true).apply()
+                seen = true
+            }
             when (state.phase) {
                 IdentityPhase.Restoring -> IdentityPage(R.string.auth_welcome) {
                     CircularProgressIndicator()
@@ -77,9 +87,10 @@ class MainActivity : AppCompatActivity() {
                     IdentityButton(R.string.retry, !state.busy, identity::restore)
                     TextButton(onClick = identity::startOver, enabled = !state.busy) { Text(stringResource(R.string.auth_login)) }
                 }
-                IdentityPhase.Phone -> PhoneContent(state, now, identity::sendCode)
+                IdentityPhase.Phone -> if (seen) PhoneContent(state, now, identity::sendCode, onBack = { welcomePage = 2; seen = false })
+                    else OnboardingContent(welcomePage, { if (welcomePage < 2) welcomePage++ else finishWelcome() }, finishWelcome)
                 IdentityPhase.Otp -> OtpContent(state, now, identity::verify, identity::resend, identity::editPhone)
-                IdentityPhase.Ready -> RiderApp(connection, model::refresh) { AccountPanel(state, identity) }
+                IdentityPhase.Ready -> RiderApp(connection, model::refresh) { editing, setEditing -> AccountPanel(state, identity, editing, setEditing) }
             }
         }
     }

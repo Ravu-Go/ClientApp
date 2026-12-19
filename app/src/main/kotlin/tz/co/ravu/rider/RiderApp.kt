@@ -4,7 +4,9 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -55,28 +56,29 @@ private enum class RiderTab(@param:StringRes val label: Int, val icon: ImageVect
 }
 
 @Composable
-fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, accountContent: (@Composable () -> Unit)? = null) {
+fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: String = "Home", accountContent: (@Composable (Boolean, (Boolean) -> Unit) -> Unit)? = null) {
     RavuTheme {
-        var selected by rememberSaveable { mutableStateOf(RiderTab.Home.name) }
+        var selected by rememberSaveable { mutableStateOf(initialTab) }
         val tab = RiderTab.valueOf(selected)
+        var editing by rememberSaveable { mutableStateOf(false) }
         var notice by rememberSaveable { mutableStateOf<Int?>(null) }
         val open: (Int) -> Unit = { notice = it }
         Surface(color = C.White, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding()) {
+            Column(Modifier.safeDrawingPadding().padding(top = 16.dp)) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Header { open(R.string.notifications) }
+                    if (tab == RiderTab.Home) Header { open(R.string.notifications) }
                     when (tab) {
                         RiderTab.Home -> Home(connection, onRetry, open, accountContent != null)
-                        RiderTab.Trips -> TabNotice(R.string.trips, R.string.trips_pending)
-                        RiderTab.Wallet -> TabNotice(R.string.wallet, R.string.wallet_pending)
-                        RiderTab.Account -> if (accountContent != null) accountContent() else TabNotice(R.string.account, R.string.account_pending)
+                        RiderTab.Trips -> TripsPlaceholder()
+                        RiderTab.Wallet -> WalletPlaceholder(open)
+                        RiderTab.Account -> if (accountContent != null) accountContent(editing) { editing = it } else TabNotice(R.string.account, R.string.account_pending)
                     }
                 }
-                BottomTabs(tab) { selected = it.name }
+                if (!editing) BottomTabs(tab) { selected = it.name }
             }
         }
         notice?.let { feature ->
@@ -121,6 +123,10 @@ private fun Header(onNotifications: () -> Unit) {
 @Composable
 private fun Home(connection: ConnectionStatus, onRetry: () -> Unit, open: (Int) -> Unit, signedIn: Boolean) {
     ActionRow(R.string.pickup, RiderIcons.Pin, open, outlined = true)
+    if (connection == ConnectionStatus.Unavailable || connection == ConnectionStatus.NotConfigured) {
+        OfflineHome(connection, onRetry, open)
+        return
+    }
     DestinationCard { open(R.string.search) }
     ActionRow(R.string.schedule, RavuIcons.Clock, open)
     Section(R.string.saved)
@@ -136,38 +142,24 @@ private fun Home(connection: ConnectionStatus, onRetry: () -> Unit, open: (Int) 
     }
     Section(R.string.explore)
     if (LocalConfiguration.current.fontScale >= 1.5f) {
-        ExploreCard(R.string.market, R.string.shops, RiderIcons.Pin, Modifier.fillMaxWidth(), open)
+        ExploreCard(R.string.market, R.string.shops, RavuIcons.Market, Modifier.fillMaxWidth(), open)
         ExploreCard(R.string.services, R.string.provider, RavuIcons.Document, Modifier.fillMaxWidth(), open)
     } else {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ExploreCard(R.string.market, R.string.shops, RiderIcons.Pin, Modifier.weight(1f).fillMaxHeight(), open)
+            ExploreCard(R.string.market, R.string.shops, RavuIcons.Market, Modifier.weight(1f).fillMaxHeight(), open)
             ExploreCard(R.string.services, R.string.provider, RavuIcons.Document, Modifier.weight(1f).fillMaxHeight(), open)
         }
     }
-    ActionRow(R.string.refer, RavuIcons.Person, open, arrow = true)
-    FoundationNotice(connection, onRetry, signedIn)
+    ActionRow(R.string.refer, RavuIcons.Gift, open, arrow = true)
+    if (connection == ConnectionStatus.Checking) FoundationNotice(connection, onRetry, signedIn)
 }
 
 @Composable
 private fun DestinationCard(onSearch: () -> Unit) {
-    Surface(color = C.Navy, shape = RoundedCornerShape(16.dp)) {
-        Box(Modifier.fillMaxWidth()) {
-            Canvas(Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                listOf(0f to C.PatternDeep, .23f to C.PatternMid, .48f to C.PatternLight).forEach { (shift, color) ->
-                    drawPath(Path().apply {
-                        moveTo(w * (.10f + shift), h)
-                        cubicTo(w * .46f, h * .48f, w * .70f, h * (.05f + shift), w, h * shift)
-                        lineTo(w, h * (shift + .18f))
-                        cubicTo(w * .74f, h * (.24f + shift), w * .48f, h * .68f, w * (.20f + shift), h)
-                        close()
-                    }, color.copy(alpha = .48f))
-                }
-            }
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.title), style = T.Title, color = C.White, modifier = Modifier.semantics { heading() })
-                Text(stringResource(R.string.subtitle), style = T.Supporting, color = C.White)
+    BrandCard(Modifier.fillMaxWidth().heightIn(min = 154.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.title), style = T.CardTitle, color = C.White, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.subtitle), style = T.Supporting.copy(fontSize = 14.sp, lineHeight = 18.sp), color = C.White)
                 Spacer(Modifier.height(4.dp))
                 Surface(onClick = onSearch, shape = RoundedCornerShape(14.dp), color = C.White, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -176,6 +168,16 @@ private fun DestinationCard(onSearch: () -> Unit) {
                     }
                 }
             }
+    }
+}
+
+@Composable
+internal fun BrandCard(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    Surface(modifier = modifier, color = C.Navy, shape = RoundedCornerShape(16.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            Image(painterResource(R.drawable.ravu_card_pattern), null, modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.FillBounds)
+            content()
         }
     }
 }
@@ -202,22 +204,22 @@ private fun ExploreCard(@StringRes title: Int, @StringRes description: Int, icon
                         modifier: Modifier, open: (Int) -> Unit) {
     Surface(onClick = { open(title) }, modifier = modifier.heightIn(min = 112.dp),
         shape = RoundedCornerShape(16.dp), color = C.White, border = BorderStroke(1.dp, C.Line)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(36.dp).background(C.Pale, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = C.Blue, modifier = Modifier.size(20.dp))
                 }
                 Icon(RavuIcons.ArrowRight, null, tint = C.Navy, modifier = Modifier.size(18.dp))
             }
-            Text(stringResource(title), style = T.Label, color = C.Ink)
-            Text(stringResource(description), style = T.Supporting, color = C.Muted)
+            Text(stringResource(title), style = T.Label.copy(fontSize = 16.sp, lineHeight = 20.sp), color = C.Ink)
+            Text(stringResource(description), style = T.Supporting.copy(fontSize = 13.sp, lineHeight = 16.sp), color = C.Muted)
         }
     }
 }
 @Composable
 private fun FoundationNotice(connection: ConnectionStatus, onRetry: () -> Unit, signedIn: Boolean) {
     Column(Modifier.fillMaxWidth().background(C.Surface, RoundedCornerShape(12.dp)).padding(12.dp)) {
-        Text(stringResource(if (signedIn) R.string.home_next else if (BuildConfig.FLAVOR == "dev") R.string.dev_preview else R.string.preview),
+        if (!signedIn) Text(stringResource(if (BuildConfig.FLAVOR == "dev") R.string.dev_preview else R.string.preview),
             style = T.Supporting, color = C.Ink)
         when (connection) {
             ConnectionStatus.NotConfigured -> Text(stringResource(R.string.config_missing), style = T.Supporting, color = C.Error)
@@ -230,6 +232,77 @@ private fun FoundationNotice(connection: ConnectionStatus, onRetry: () -> Unit, 
         }
     }
 }
+@Composable
+private fun OfflineHome(connection: ConnectionStatus, retry: () -> Unit, open: (Int) -> Unit) {
+    Surface(color = C.Surface, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(RavuIcons.Alert, null, tint = C.Ink)
+                Text(stringResource(R.string.home_offline), style = T.Label, color = C.Ink)
+            }
+            Text(stringResource(if (connection == ConnectionStatus.NotConfigured) R.string.config_missing else R.string.home_offline_body), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
+        }
+    }
+    Button(onClick = retry, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = C.Navy)) {
+        Text(stringResource(R.string.retry), style = T.Label)
+    }
+    Section(R.string.saved)
+    Text(stringResource(R.string.home_offline_places), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
+    ActionRow(R.string.home_place, RiderIcons.Pin, open, outlined = true)
+    ActionRow(R.string.work, RiderIcons.Pin, open, outlined = true)
+}
+
+@Composable
+private fun TripsPlaceholder() {
+    var past by rememberSaveable { mutableStateOf(true) }
+    Text(stringResource(R.string.trips_title), style = T.ScreenTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = C.Ink)
+    Text(stringResource(R.string.trips_subtitle), style = T.Supporting.copy(fontSize = 14.sp), color = C.Muted)
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth().background(C.Surface, RoundedCornerShape(14.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(true to R.string.trips_past, false to R.string.trips_upcoming).forEach { (value, title) ->
+            Surface(onClick = { past = value }, color = if (past == value) C.White else C.Surface, shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Box(contentAlignment = Alignment.Center) { Text(stringResource(title), style = T.Label.copy(fontSize = 14.sp), color = if (past == value) C.Navy else C.Muted) }
+            }
+        }
+    }
+    Surface(color = C.Surface, shape = RoundedCornerShape(16.dp)) {
+        Text(stringResource(R.string.trips_pending), style = T.Supporting, color = C.Muted, modifier = Modifier.fillMaxWidth().padding(24.dp))
+    }
+}
+
+@Composable
+private fun WalletPlaceholder(open: (Int) -> Unit) {
+    Text(stringResource(R.string.wallet_title), style = T.ScreenTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = C.Ink)
+    Text(stringResource(R.string.wallet_subtitle), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
+    Spacer(Modifier.height(12.dp))
+    BrandCard(Modifier.fillMaxWidth().heightIn(min = 199.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.wallet_tag), style = T.Tag, color = C.Sky)
+            Text("—", style = T.Heading, color = C.White)
+            Text(stringResource(R.string.wallet_balance_unavailable), style = T.Supporting.copy(fontSize = 13.sp), color = C.White)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.wallet_topup)) }
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.wallet_send)) }
+            }
+        }
+    }
+    Section(R.string.wallet_payment_methods)
+    Surface(color = C.Surface, shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(RiderIcons.Wallet, null, tint = C.Blue)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.wallet_cash), style = T.Label, color = C.Ink)
+                Text(stringResource(R.string.wallet_default), style = T.Supporting.copy(fontSize = 12.sp), color = C.Muted)
+            }
+            Icon(RavuIcons.Check, null, tint = C.Blue)
+        }
+    }
+    TextButton(onClick = { open(R.string.wallet_payment_methods) }) { Text(stringResource(R.string.wallet_add_method), color = C.Blue) }
+    Section(R.string.wallet_recent)
+    Text(stringResource(R.string.wallet_pending), style = T.Supporting.copy(fontSize = 14.sp), color = C.Muted)
+}
+
 @Composable
 private fun TabNotice(@StringRes title: Int, @StringRes message: Int) {
     Section(title)

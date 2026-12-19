@@ -5,6 +5,12 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import tz.co.ravu.rider.BrandCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,7 +35,7 @@ import tz.co.ravu.rider.designsystem.RavuIcons
 import kotlinx.coroutines.delay
 
 @Composable
-private fun Avatar(bytes: ByteArray?) {
+private fun Avatar(bytes: ByteArray?, size: Int = 64, initials: String? = null) {
     val bitmap = remember(bytes) {
         bytes?.let {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -39,47 +45,77 @@ private fun Avatar(bytes: ByteArray?) {
             BitmapFactory.decodeByteArray(it, 0, it.size, BitmapFactory.Options().apply { inSampleSize = sample })
         }
     }
-    Box(Modifier.size(76.dp).background(C.Pale, CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size.dp).background(C.Pale, CircleShape), contentAlignment = Alignment.Center) {
         if (bitmap != null) Image(bitmap = bitmap.asImageBitmap(), contentDescription = stringResource(R.string.profile_photo),
             modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+        else if (initials != null) Text(initials, style = T.ScreenTitle, color = C.Blue)
         else Icon(RavuIcons.Person, null, tint = C.Blue, modifier = Modifier.size(32.dp))
     }
 }
 
 @Composable
-internal fun AccountPanel(state: IdentityState, model: IdentityViewModel) {
+internal fun AccountPanel(state: IdentityState, model: IdentityViewModel, editing: Boolean, setEditing: (Boolean) -> Unit) {
     val profile = state.profile ?: return
-    var editing by remember(profile.id) { mutableStateOf(false) }
     var contactChannel by remember(profile.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(state.notice, state.contact) {
-        if (state.notice == IdentityNotice.Saved && state.contact == null) contactChannel = null
-    }
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(model::uploadPhoto) }
-    Text(stringResource(if (editing) R.string.profile_edit else R.string.account), style = T.ScreenTitle, color = C.Ink)
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Avatar(state.photo)
-        Column(Modifier.weight(1f)) {
-            Text(profile.name, style = T.Emphasis, color = C.Ink)
-            Text(stringResource(R.string.profile_rider), style = T.Supporting, color = C.Muted)
+    var preferences by remember { mutableStateOf(false) }
+    var unavailable by remember { mutableStateOf<Int?>(null) }
+    var saved by remember { mutableStateOf(false) }
+    var savingName by remember { mutableStateOf(false) }
+    LaunchedEffect(state.busy, state.notice, state.contact) {
+        if (!state.busy && state.notice == IdentityNotice.Saved && state.contact == null) {
+            contactChannel = null
+            if (savingName) saved = true
         }
-        TextButton(onClick = { editing = !editing }, enabled = !state.busy) { Text(stringResource(if (editing) R.string.profile_cancel else R.string.profile_edit)) }
+        if (!state.busy) savingName = false
     }
-    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    IdentityNoticeView(state.error, state.notice)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(model::uploadPhoto) }
     if (editing) {
-        EditProfileFields(profile, state.busy, model::save, model::saveAccessibility)
-        TextButton(onClick = { picker.launch("image/*") }, enabled = !state.busy) { Text(stringResource(R.string.profile_photo)) }
-        Text(stringResource(R.string.profile_photo_limit), style = T.Supporting, color = C.Muted)
-        if (profile.hasPhoto) TextButton(onClick = { confirmRemove = true }, enabled = !state.busy) { Text(stringResource(R.string.profile_remove_photo)) }
+        if (saved) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                FigmaHeader(R.string.profile_saved_title) { saved = false; setEditing(false) }
+                Spacer(Modifier.height(90.dp))
+                Box(Modifier.size(100.dp).background(C.Pale, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(RavuIcons.Check, null, tint = C.Blue, modifier = Modifier.size(44.dp))
+                }
+                Spacer(Modifier.height(30.dp))
+                Text(stringResource(R.string.profile_up_to_date), style = T.Title, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(18.dp))
+                Text(stringResource(R.string.profile_saved), style = T.Supporting, color = C.Muted)
+                Spacer(Modifier.height(50.dp))
+                Text(stringResource(R.string.profile_contact_note), style = T.Supporting, color = C.Muted)
+                Spacer(Modifier.height(100.dp))
+                IdentityButton(R.string.profile_back_account) { saved = false; setEditing(false) }
+            }
+        } else {
+            FigmaHeader(R.string.profile_edit) { setEditing(false) }
+            ProfileForm(profile, state.photo, state.busy, { picker.launch("image/*") },
+                { contactChannel = "phone" }, { contactChannel = "email" },
+                { name ->
+                    savingName = true
+                    model.save(name, profile.locale, profile.marketingConsent, profile.whatsappOptIn)
+                })
+            IdentityNoticeView(state.error, state.notice)
+            if (profile.hasPhoto) TextButton(onClick = { confirmRemove = true }, enabled = !state.busy) { Text(stringResource(R.string.profile_remove_photo)) }
+        }
+    } else {
+        AccountOverview(profile, state.photo, { setEditing(true) }) { item ->
+            when (item) {
+                R.string.profile_edit -> setEditing(true)
+                R.string.profile_settings -> preferences = true
+                else -> unavailable = item
+            }
+        }
+        IdentityNoticeView(state.error, state.notice)
+        TextButton(onClick = { confirmLogout = true }, enabled = !state.busy) { Text(stringResource(R.string.profile_signout)) }
     }
-    ContactRow(stringResource(R.string.auth_phone), profile.phone, profile.phoneVerified, R.string.profile_change_phone, !state.busy) { contactChannel = "phone" }
-    ContactRow(stringResource(R.string.profile_new_email), profile.email ?: stringResource(R.string.profile_no_email),
-        profile.emailVerified, R.string.profile_change_email, !state.busy) { contactChannel = "email" }
-    IdentityButton(R.string.profile_signout, !state.busy) { confirmLogout = true }
-
+    if (preferences) AlertDialog(onDismissRequest = { preferences = false }, title = { Text(stringResource(R.string.profile_settings)) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            EditProfileFields(profile, state.busy, model::save, model::saveAccessibility)
+        } }, confirmButton = { TextButton(onClick = { preferences = false }) { Text(stringResource(R.string.close)) } })
+    unavailable?.let { item -> AlertDialog(onDismissRequest = { unavailable = null }, title = { Text(stringResource(item)) },
+        text = { Text(stringResource(R.string.pending)) }, confirmButton = { TextButton(onClick = { unavailable = null }) { Text(stringResource(R.string.close)) } }) }
     contactChannel?.let { channel ->
         ContactDialog(channel, state, model, onClose = { model.cancelContact(); contactChannel = null })
     }
@@ -98,14 +134,82 @@ internal fun AccountPanel(state: IdentityState, model: IdentityViewModel) {
 }
 
 @Composable
-private fun ContactRow(label: String, value: String, verified: Boolean, action: Int, enabled: Boolean, change: () -> Unit) {
-    Surface(color = C.Surface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, style = T.Label, color = C.Ink)
-            Text(value, style = T.Body, color = C.Ink)
-            Text(stringResource(if (verified) R.string.profile_verified else R.string.profile_unverified),
-                style = T.Supporting, color = if (verified) C.Success else C.Muted)
-            TextButton(onClick = change, enabled = enabled) { Text(stringResource(action)) }
+internal fun AccountOverview(profile: RiderProfile, photo: ByteArray?, edit: () -> Unit, open: (Int) -> Unit) {
+    Text(stringResource(R.string.account), style = T.ScreenTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = C.Ink)
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth().clickable(onClick = edit).heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Avatar(photo)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(profile.name, style = T.Emphasis, color = C.Ink)
+            Text(stringResource(R.string.profile_rider), style = T.Supporting.copy(fontSize = 13.sp, lineHeight = 16.sp), color = C.Muted)
+        }
+        Icon(RavuIcons.Chevron, null, tint = C.Muted, modifier = Modifier.size(18.dp))
+    }
+    Spacer(Modifier.height(12.dp))
+    BrandCard(Modifier.fillMaxWidth().heightIn(min = 121.dp)) {
+        Column(Modifier.padding(19.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.profile_membership), color = C.Sky, style = T.Tag.copy(fontSize = 10.sp, lineHeight = 12.sp))
+            Text(stringResource(R.string.profile_membership_title), color = C.White, style = T.Emphasis.copy(fontSize = 19.sp, lineHeight = 24.sp))
+            Text(stringResource(R.string.profile_membership_body), color = C.White, style = T.Supporting.copy(fontSize = 12.sp, lineHeight = 16.sp))
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    val items = listOf(R.string.profile_saved_locations to RavuIcons.Bookmark, R.string.profile_safety to RavuIcons.Shield,
+        R.string.notifications to RavuIcons.Bell, R.string.profile_support to RavuIcons.Help, R.string.profile_edit to RavuIcons.Person,
+        R.string.profile_promotions to RavuIcons.Gift, R.string.profile_settings to RavuIcons.Document)
+    Column {
+        items.forEach { (label, icon) ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).clickable { open(label) }, verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Icon(icon, null, tint = C.Blue, modifier = Modifier.size(21.dp))
+                Text(stringResource(label), style = T.Supporting.copy(fontSize = 14.sp, lineHeight = 18.sp), color = C.Ink, modifier = Modifier.weight(1f))
+                Icon(RavuIcons.Chevron, null, tint = C.Muted, modifier = Modifier.size(15.dp))
+            }
+            if (label != R.string.profile_settings) HorizontalDivider(Modifier.padding(start = 41.dp), color = C.Line)
+        }
+    }
+}
+
+@Composable
+internal fun ProfileForm(profile: RiderProfile, photo: ByteArray?, busy: Boolean, changePhoto: () -> Unit, phone: () -> Unit,
+                         email: () -> Unit, save: (String) -> Unit) {
+    var name by remember(profile.name) { mutableStateOf(profile.name) }
+    val initials = profile.name.trim().split(Regex("\\s+")).take(2).joinToString("") { it.take(1).uppercase() }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(12.dp))
+        Box {
+            Avatar(photo, 98, initials)
+            if (!busy) Surface(onClick = changePhoto, color = C.Navy, shape = CircleShape,
+                modifier = Modifier.size(32.dp).align(Alignment.BottomEnd)) {
+                Box(contentAlignment = Alignment.Center) { Icon(RavuIcons.Camera, stringResource(R.string.profile_photo), tint = C.White, modifier = Modifier.size(18.dp)) }
+            }
+        }
+        TextButton(onClick = changePhoto, enabled = !busy) {
+            Text(stringResource(R.string.profile_photo), color = C.Blue, style = T.Label.copy(fontSize = 14.sp))
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+    FigmaField(R.string.auth_name, name, { if (it.length <= 120) name = it }, !busy)
+    Spacer(Modifier.height(20.dp))
+    ContactField(R.string.auth_phone, profile.phone, busy, phone)
+    Spacer(Modifier.height(20.dp))
+    ContactField(R.string.profile_new_email, profile.email ?: stringResource(R.string.profile_no_email), busy, email)
+    Spacer(Modifier.height(20.dp))
+    Text(stringResource(R.string.profile_contact_verify), style = T.Supporting.copy(fontSize = 12.sp, lineHeight = 22.sp), color = C.Muted)
+    Text(stringResource(R.string.profile_contact_note), style = T.Supporting.copy(fontSize = 12.sp, lineHeight = 22.sp), color = C.Muted)
+    Spacer(Modifier.height(54.dp))
+    IdentityButton(R.string.profile_save, !busy && name.isNotBlank()) { save(name) }
+}
+
+@Composable
+private fun ContactField(label: Int, value: String, busy: Boolean, change: () -> Unit) {
+    Text(stringResource(label), style = T.Label.copy(fontSize = 14.sp, lineHeight = 18.sp), color = C.Ink)
+    Spacer(Modifier.height(10.dp))
+    Surface(onClick = change, enabled = !busy, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, C.Line), color = C.White,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+            Text(value, style = T.Supporting.copy(fontSize = 16.sp, lineHeight = 20.sp), color = C.Ink)
         }
     }
 }
