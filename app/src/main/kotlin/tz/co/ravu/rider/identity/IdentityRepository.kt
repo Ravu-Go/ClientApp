@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import java.time.Clock
 import java.time.Instant
+import tz.co.ravu.rider.booking.*
 
 /** All token exchanges and authenticated actions share one lock, preventing refresh races. */
 class IdentityRepository(private val api: RiderApi, private val storage: SessionStorage, private val clock: Clock = Clock.systemUTC()) {
@@ -121,6 +122,14 @@ class IdentityRepository(private val api: RiderApi, private val storage: Session
             null
         } else loadProfile(session)
     }
+
+    suspend fun operatingAreas() = authorized { api.areas(it.access) }
+    suspend fun rideProducts(area: OperatingArea) = authorized { api.products(it.access, area) }
+    suspend fun savedPlaces() = authorized { api.savedPlaces(it.access, it.userId) }
+    suspend fun savePlace(label: String, point: PlacePoint, key: String) = authorized { api.savePlace(it.access, it.userId, label, point, key) }
+    suspend fun deletePlace(id: String) = authorized { api.deletePlace(it.access, id) }
+    suspend fun vehicleFare(area: OperatingArea, product: RideProduct, pickup: PlacePoint, destination: PlacePoint, key: String) =
+        authorized { api.vehicleFare(it.access, it.userId, area, product, pickup, destination, key) }
 
     suspend fun photo(id: String): ByteArray = authorized { session ->
         if (id != session.userId) throw IdentityException(IdentityError.Forbidden)

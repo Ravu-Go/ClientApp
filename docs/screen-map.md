@@ -9,7 +9,7 @@ Design source: Ravu Client Share Ride App in the authorized Figma workspace. The
 | Wallet | 14:190 | 6 | Figma wallet shell, cash default; unavailable balances and transfers |
 | Account | 14:272, 71:437, 71:603 | 2 | Account menu, separate profile editor and persisted save confirmation; additional preferences and contact verification |
 | Welcome / sign-in / OTP | 14:506, 14:1107, 14:1155, 14:10, 71:2, 71:221 | 2 | Three original onboarding layouts and artwork, Figma-styled phone sign-in, registration extension and six-digit OTP states |
-| Destination / ride choice / confirmation / schedule | 14:53, 14:904, 14:637, 14:364 | 3 | Planned |
+| Destination / ride choice / confirmation / schedule | 14:53, 14:904, 14:637, 14:364 | 3 | Native journey planning, configured product limits and server vehicle tariff review; interactive map and product-bound booking pending |
 | Driver arriving / live trip / safety | 14:767, 14:836, 14:416 | 4 | Planned |
 | Completion | 14:134 | 5 | Planned |
 | Market, Services, referrals | 314:12228, 525:2 | 6 | Planned |

@@ -45,6 +45,7 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         RiderApi(EndpointPolicy.baseUrl(BuildConfig.FLAVOR, BuildConfig.API_BASE_URL)),
         EncryptedSessionStorage(application, BuildConfig.FLAVOR),
     )
+    internal val bookingRepository: IdentityRepository get() = repo
     private val mutable = MutableStateFlow(IdentityState())
     val state = mutable.asStateFlow()
     private fun update(change: (IdentityState) -> IdentityState) { mutable.value = change(mutable.value) }

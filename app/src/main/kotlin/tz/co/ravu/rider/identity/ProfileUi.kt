@@ -54,7 +54,7 @@ private fun Avatar(bytes: ByteArray?, size: Int = 64, initials: String? = null) 
 }
 
 @Composable
-internal fun AccountPanel(state: IdentityState, model: IdentityViewModel, editing: Boolean, setEditing: (Boolean) -> Unit) {
+internal fun AccountPanel(state: IdentityState, model: IdentityViewModel, editing: Boolean, setEditing: (Boolean) -> Unit, open: (Int) -> Unit) {
     val profile = state.profile ?: return
     var contactChannel by remember(profile.id) { mutableStateOf<String?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
@@ -98,17 +98,19 @@ internal fun AccountPanel(state: IdentityState, model: IdentityViewModel, editin
                 })
             IdentityNoticeView(state.error, state.notice)
             if (profile.hasPhoto) TextButton(onClick = { confirmRemove = true }, enabled = !state.busy) { Text(stringResource(R.string.profile_remove_photo)) }
+            TextButton(onClick = { preferences = true }, enabled = !state.busy) { Text(stringResource(R.string.profile_settings)) }
+            TextButton(onClick = { confirmLogout = true }, enabled = !state.busy) { Text(stringResource(R.string.profile_signout)) }
         }
     } else {
         AccountOverview(profile, state.photo, { setEditing(true) }) { item ->
             when (item) {
                 R.string.profile_edit -> setEditing(true)
                 R.string.profile_settings -> preferences = true
+                R.string.profile_saved_locations -> open(item)
                 else -> unavailable = item
             }
         }
         IdentityNoticeView(state.error, state.notice)
-        TextButton(onClick = { confirmLogout = true }, enabled = !state.busy) { Text(stringResource(R.string.profile_signout)) }
     }
     if (preferences) AlertDialog(onDismissRequest = { preferences = false }, title = { Text(stringResource(R.string.profile_settings)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -157,7 +159,7 @@ internal fun AccountOverview(profile: RiderProfile, photo: ByteArray?, edit: () 
     Spacer(Modifier.height(6.dp))
     val items = listOf(R.string.profile_saved_locations to RavuIcons.Bookmark, R.string.profile_safety to RavuIcons.Shield,
         R.string.notifications to RavuIcons.Bell, R.string.profile_support to RavuIcons.Help, R.string.profile_edit to RavuIcons.Person,
-        R.string.profile_promotions to RavuIcons.Gift, R.string.profile_settings to RavuIcons.Document)
+        R.string.profile_promotions to RavuIcons.Gift)
     Column {
         items.forEach { (label, icon) ->
             Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).clickable { open(label) }, verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +168,7 @@ internal fun AccountOverview(profile: RiderProfile, photo: ByteArray?, edit: () 
                 Text(stringResource(label), style = T.Supporting.copy(fontSize = 14.sp, lineHeight = 18.sp), color = C.Ink, modifier = Modifier.weight(1f))
                 Icon(RavuIcons.Chevron, null, tint = C.Muted, modifier = Modifier.size(15.dp))
             }
-            if (label != R.string.profile_settings) HorizontalDivider(Modifier.padding(start = 41.dp), color = C.Line)
+            if (label != R.string.profile_promotions) HorizontalDivider(Modifier.padding(start = 41.dp), color = C.Line)
         }
     }
 }

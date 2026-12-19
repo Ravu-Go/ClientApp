@@ -29,7 +29,7 @@ class IdentityScreenshotTest(private val language: String, private val screen: S
                 "register" -> PhoneContent(IdentityState(phase = IdentityPhase.Phone, draft = LoginDraft(registration = true)), 0, onSend = {}, onBack = {})
                 "verify" -> OtpContent(IdentityState(phase = IdentityPhase.Otp, draft = LoginDraft(phone = "+255712345678"),
                     pending = PendingCode("synthetic", 300000, 60000)), 0, {}, {}, {})
-                "account" -> RiderApp(ConnectionStatus.Available, {}, initialTab = "Account") { _, _ ->
+                "account" -> RiderApp(ConnectionStatus.Available, {}, initialTab = "Account") { _, _, _ ->
                     AccountOverview(RiderProfile("42", "Example Rider", "+255712345678", null, true, false, language, false, false, false), null, {}, {})
                 }
                 "error" -> OtpContent(IdentityState(phase = IdentityPhase.Otp, draft = LoginDraft(phone = "+255712345678"), pending = PendingCode("synthetic", 300000, 0), error = IdentityError.Invalid), 0, {}, {}, {})

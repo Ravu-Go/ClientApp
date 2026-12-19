@@ -14,14 +14,14 @@ class RiderShellScreenshotTest {
     )
 
     @Test fun offline() = paparazzi.snapshot(name = "offline") {
-        RiderApp(ConnectionStatus.Unavailable, {}, accountContent = { _, _ -> })
+        RiderApp(ConnectionStatus.Unavailable, {}, accountContent = { _, _, _ -> })
     }
 
     @Test fun wallet() = paparazzi.snapshot(name = "wallet") {
-        RiderApp(ConnectionStatus.Available, {}, initialTab = "Wallet", accountContent = { _, _ -> })
+        RiderApp(ConnectionStatus.Available, {}, initialTab = "Wallet", accountContent = { _, _, _ -> })
     }
 
     @Test fun trips() = paparazzi.snapshot(name = "trips") {
-        RiderApp(ConnectionStatus.Available, {}, initialTab = "Trips", accountContent = { _, _ -> })
+        RiderApp(ConnectionStatus.Available, {}, initialTab = "Trips", accountContent = { _, _, _ -> })
     }
 }
