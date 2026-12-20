@@ -167,7 +167,7 @@
     <string name="booking_suggested">Suggested destinations</string>
     <string name="booking_no_places">No saved locations yet.</string>
     <string name="booking_confirm_destination">Confirm destination</string>
-    <string name="booking_tariff_note">Fare estimates use the selected vehicle tariff. Product-specific prices and seats are not yet supported by the booking API.</string>
+    <string name="booking_tariff_note">The server confirms available product limits and fare.</string>
     <string name="booking_estimate">Get vehicle fare estimate</string>
     <string name="booking_new_estimate">Request a new estimate</string>
     <string name="booking_saved_heading">Your saved locations</string>
@@ -195,7 +195,7 @@
     <string name="booking_quote_expired">Estimate expired.</string>
     <string name="booking_quote_seconds">Estimate expires in %1$d s</string>
     <string name="booking_simulated">Simulated routing estimate.</string>
-    <string name="booking_contract_pending">Booking is unavailable until the server can guarantee the selected product and passenger count. No payment or ride request has been made.</string>
+    <string name="booking_contract_pending">Pay cash to the driver. Share bookings currently reserve one party; additional riders are not assigned.</string>
     <string name="booking_confirm">Confirm booking</string>
     <string name="booking_schedule_title">A ride, right on time.</string>
     <string name="booking_schedule_subtitle">Choose when you’d like to be picked up.</string>
@@ -206,4 +206,9 @@
     <string name="booking_motorcycle">Motorcycle</string>
     <string name="booking_tuktuk">Bajaji</string>
     <string name="booking_choose_date">Choose another date</string>
+    <string name="booking_scheduled">Ride scheduled</string>
+    <string name="booking_searching">Ride requested</string>
+    <string name="booking_reference">Booking reference %1$s</string>
+    <string name="booking_map_pick">Tap a map location to select it</string>
+    <string name="booking_map_unavailable">Map tiles unavailable</string>
 </resources>

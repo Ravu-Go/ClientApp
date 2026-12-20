@@ -18,9 +18,9 @@ class BookingContractTest {
     private fun objectOf(text: String) = Json.parseToJsonElement(text).jsonObject
     private fun response(data: String, meta: String = "{}") = MockResponse().setHeader("Content-Type", "application/json")
         .setBody("{\"data\":" + data + ",\"meta\":" + meta + "}")
-    private val productJson = """{"code":"share","vehicle_type":"car","operating_area_id":3,"capacity":4,"max_passengers_per_booking":2,"max_co_riders":2,"max_detour_seconds":480,"max_pickup_distance_meters":1000,"active":true}"""
+    private val productJson = """{"id":7,"code":"share","vehicle_type":"car","operating_area_id":3,"capacity":4,"max_passengers_per_booking":2,"max_co_riders":2,"max_detour_seconds":480,"max_pickup_distance_meters":1000,"active":true}"""
     private val savedJson = """{"id":8,"user_id":42,"label":"Example","address":"Example pickup","latitude":-6.81,"longitude":39.24}"""
-    private val fareJson = """{"id":15,"user_id":42,"pickup_address":"Example pickup","destination_address":"Example destination","pickup_latitude":-6.81,"pickup_longitude":39.24,"destination_latitude":-6.79,"destination_longitude":39.28,"amount":4500,"currency":"TZS","distance_meters":4500,"duration_seconds":600,"expires_at":"2026-12-19T10:05:00Z","simulated":true}"""
+    private val fareJson = """{"id":15,"ride_product_id":7,"passenger_count":1,"user_id":42,"pickup_address":"Example pickup","destination_address":"Example destination","pickup_latitude":-6.81,"pickup_longitude":39.24,"destination_latitude":-6.79,"destination_longitude":39.28,"amount":4500,"currency":"TZS","distance_meters":4500,"duration_seconds":600,"expires_at":"2026-12-19T10:05:00Z","simulated":true}"""
 
     @Test fun catalogueReadsOnlyActiveAreaProductsAndEnforcesServerSeatLimit() {
         val product = requireNotNull(readProduct(objectOf(productJson), area))
@@ -86,7 +86,7 @@ class BookingContractTest {
             assertEquals(body, retry.body.readUtf8())
             val decoded = objectOf(body)
             assertEquals("car", decoded["vehicle_type"]?.jsonPrimitive?.content)
-            assertFalse(decoded.containsKey("ride_product_id"))
+            assertEquals(7, decoded["ride_product_id"]?.jsonPrimitive?.int)
             server.enqueue(response("""{"deleted":true}"""))
             api.deletePlace("test-access", saved.id)
             assertEquals("DELETE", requireNotNull(server.takeRequest(5, TimeUnit.SECONDS)).method)

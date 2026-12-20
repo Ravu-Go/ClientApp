@@ -131,14 +131,31 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
     }
 
     suspend fun vehicleFare(token: String, userId: String, area: OperatingArea, product: RideProduct,
-                            pickup: PlacePoint, destination: PlacePoint, key: String): VehicleFare {
+                            pickup: PlacePoint, destination: PlacePoint, key: String, passengers: Int = 1): VehicleFare {
         val body = buildJsonObject {
             put("pickup_address", pickup.address); put("pickup_latitude", pickup.latitude); put("pickup_longitude", pickup.longitude)
             put("destination_address", destination.address); put("destination_latitude", destination.latitude); put("destination_longitude", destination.longitude)
             put("area_code", area.code); put("vehicle_type", product.vehicle)
+            put("ride_product_id", product.id.toLong()); put("passenger_count", passengers)
         }
         return readFare(send("POST", "fare-quotes", token, body.toString().toRequestBody(jsonMedia), key = key).child("data"),
-            userId, pickup, destination)
+            userId, pickup, destination).also {
+            if (it.productId != product.id || it.passengers != passengers) throw IdentityException(IdentityError.BadResponse)
+        }
+    }
+
+    suspend fun book(token: String, userId: String, fare: VehicleFare, scheduled: Instant?): BookingReceipt {
+        val body = buildJsonObject {
+            put("fare_quote_id", fare.id.toLong())
+            scheduled?.let { put("scheduled_at", it.toString()) }
+        }
+        val result = send("POST", "rides", token, body.toString().toRequestBody(jsonMedia), key = "ride-quote-" + fare.id).child("data")
+        if (result.string("rider_id") != userId || result.string("fare_quote_id") != fare.id ||
+            result.string("fare_amount")?.toLongOrNull() != fare.amount || result.string("currency") != "TZS")
+            throw IdentityException(IdentityError.BadResponse)
+        val status = result.required("status")
+        if (status !in setOf("scheduled", "searching", "accepted")) throw IdentityException(IdentityError.BadResponse)
+        return BookingReceipt(result.required("id"), status)
     }
 
     suspend fun uploadPhoto(token: String, bytes: ByteArray, mime: String) {

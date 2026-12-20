@@ -128,8 +128,9 @@ class IdentityRepository(private val api: RiderApi, private val storage: Session
     suspend fun savedPlaces() = authorized { api.savedPlaces(it.access, it.userId) }
     suspend fun savePlace(label: String, point: PlacePoint, key: String) = authorized { api.savePlace(it.access, it.userId, label, point, key) }
     suspend fun deletePlace(id: String) = authorized { api.deletePlace(it.access, id) }
-    suspend fun vehicleFare(area: OperatingArea, product: RideProduct, pickup: PlacePoint, destination: PlacePoint, key: String) =
-        authorized { api.vehicleFare(it.access, it.userId, area, product, pickup, destination, key) }
+    suspend fun vehicleFare(area: OperatingArea, product: RideProduct, pickup: PlacePoint, destination: PlacePoint, key: String, passengers: Int = 1) =
+        authorized { api.vehicleFare(it.access, it.userId, area, product, pickup, destination, key, passengers) }
+    suspend fun book(fare: VehicleFare, scheduled: Instant?) = authorized { api.book(it.access, it.userId, fare, scheduled) }
 
     suspend fun photo(id: String): ByteArray = authorized { session ->
         if (id != session.userId) throw IdentityException(IdentityError.Forbidden)

@@ -167,7 +167,7 @@
     <string name="booking_suggested">Maeneo yanayopendekezwa</string>
     <string name="booking_no_places">Hakuna maeneo yaliyohifadhiwa.</string>
     <string name="booking_confirm_destination">Thibitisha unakoenda</string>
-    <string name="booking_tariff_note">Makadirio hutumia nauli ya aina ya gari. Bei na viti maalum vya huduma bado havitumiki kwenye API.</string>
+    <string name="booking_tariff_note">Seva inathibitisha uwezo wa huduma na nauli.</string>
     <string name="booking_estimate">Pata makadirio ya nauli</string>
     <string name="booking_new_estimate">Omba makadirio mapya</string>
     <string name="booking_saved_heading">Maeneo uliyohifadhi</string>
@@ -195,7 +195,7 @@
     <string name="booking_quote_expired">Makadirio yameisha muda.</string>
     <string name="booking_quote_seconds">Makadirio yataisha baada ya sekunde %1$d</string>
     <string name="booking_simulated">Makadirio ya njia ya majaribio.</string>
-    <string name="booking_contract_pending">Kuweka nafasi hakupatikani hadi seva iweze kuthibitisha huduma na idadi ya abiria. Hakuna malipo wala ombi la safari lililotumwa.</string>
+    <string name="booking_contract_pending">Lipa dereva kwa fedha taslimu. Ravu Share kwa sasa huhifadhi kundi moja.</string>
     <string name="booking_confirm">Thibitisha safari</string>
     <string name="booking_schedule_title">Safari kwa wakati.</string>
     <string name="booking_schedule_subtitle">Chagua wakati unaotaka kuchukuliwa.</string>
@@ -206,4 +206,9 @@
     <string name="booking_motorcycle">Bodaboda</string>
     <string name="booking_tuktuk">Bajaji</string>
     <string name="booking_choose_date">Chagua tarehe nyingine</string>
+    <string name="booking_scheduled">Safari imepangwa</string>
+    <string name="booking_searching">Safari imeombwa</string>
+    <string name="booking_reference">Namba ya safari %1$s</string>
+    <string name="booking_map_pick">Gusa ramani kuchagua eneo</string>
+    <string name="booking_map_unavailable">Ramani haipatikani</string>
 </resources>

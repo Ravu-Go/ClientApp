@@ -61,6 +61,8 @@ internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: ()
     var scheduled by remember { mutableStateOf<Instant?>(null) }
     var product by remember { mutableStateOf<RideProduct?>(null) }
     var fare by remember { mutableStateOf<VehicleFare?>(null) }
+    var receipt by remember { mutableStateOf<BookingReceipt?>(null) }
+    var bookingAttempted by remember { mutableStateOf(false) }
     var quoteKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<IdentityError?>(null) }
@@ -92,7 +94,7 @@ internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: ()
     }
     LaunchedEffect(Unit) { load() }
     fun back() {
-        if (busy) return
+        if (busy || bookingAttempted && receipt == null) return
         error = null
         when (page) {
             PlannerPage.Review -> page = PlannerPage.Products
@@ -139,13 +141,27 @@ internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: ()
             PlannerPage.Products -> RideChoicesContent(pickup, destination, products, product, passengers, busy,
                 { product = it; fare = null; quoteKey = UUID.randomUUID().toString() },
                 { request {
-                    fare = repo.vehicleFare(requireNotNull(area), requireNotNull(product), requireNotNull(pickup), requireNotNull(destination), quoteKey)
+                    fare = repo.vehicleFare(requireNotNull(area), requireNotNull(product), requireNotNull(pickup), requireNotNull(destination), quoteKey, passengers)
                     page = PlannerPage.Review
-                } })
+                } }, liveMap = true)
             PlannerPage.Review -> {
                 if (fare != null && product != null && pickup != null && destination != null) {
-                    ReviewFare(requireNotNull(product), requireNotNull(pickup), requireNotNull(destination), requireNotNull(fare), passengers, scheduled)
-                    TextButton(onClick = { quoteKey = UUID.randomUUID().toString(); page = PlannerPage.Products }, enabled = !busy) { Text(stringResource(R.string.booking_new_estimate)) }
+                    if (receipt != null) {
+                        Text(stringResource(if (receipt?.status == "scheduled") R.string.booking_scheduled else R.string.booking_searching), style = T.Title)
+                        Text(stringResource(R.string.booking_reference, receipt!!.id), style = T.Supporting)
+                        IdentityButton(R.string.home, onClick = close)
+                    } else ReviewFare(requireNotNull(product), requireNotNull(pickup), requireNotNull(destination), requireNotNull(fare), passengers, scheduled,
+                        busy = busy, attempted = bookingAttempted, confirm = {
+                            bookingAttempted = true
+                            request {
+                                try { receipt = repo.book(requireNotNull(fare), scheduled) }
+                                catch (failure: IdentityException) {
+                                    if (failure.reason == IdentityError.Invalid) bookingAttempted = false
+                                    throw failure
+                                }
+                            }
+                        }, liveMap = true)
+                    if (!bookingAttempted && receipt == null) TextButton(onClick = { quoteKey = UUID.randomUUID().toString(); page = PlannerPage.Products }, enabled = !busy) { Text(stringResource(R.string.booking_new_estimate)) }
                 }
             }
             PlannerPage.Schedule -> ScheduleForm(scheduled) { scheduled = it; page = PlannerPage.Destination }
@@ -219,15 +235,8 @@ internal fun DestinationContent(pickup: PlacePoint?, destination: PlacePoint?, p
 
 @Composable
 internal fun RideChoicesContent(pickup: PlacePoint?, destination: PlacePoint?, products: List<RideProduct>, selected: RideProduct?,
-                                passengers: Int, busy: Boolean, choose: (RideProduct) -> Unit, estimate: () -> Unit) {
-    Surface(color = C.Surface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(pickup?.address.orEmpty() + " → " + destination?.address.orEmpty(), style = T.Label, color = C.Ink)
-            Icon(RavuIcons.Bookmark, null, tint = C.Blue, modifier = Modifier.size(36.dp).align(Alignment.CenterHorizontally))
-            Text(stringResource(R.string.booking_live_map_pending), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted,
-                modifier = Modifier.align(Alignment.CenterHorizontally))
-        }
-    }
+                                passengers: Int, busy: Boolean, choose: (RideProduct) -> Unit, estimate: () -> Unit, liveMap: Boolean = false) {
+    LiveRideMap(pickup, destination, emptyList(), enabled = liveMap)
     Spacer(Modifier.height(16.dp))
     ProductCards(products, selected, passengers, busy, choose)
     Text(stringResource(R.string.booking_tariff_note), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
@@ -310,6 +319,7 @@ private fun PointPicker(saved: List<SavedPlace>, select: (PlacePoint) -> Unit, c
                     if (attempted && results.isEmpty()) Text(stringResource(R.string.booking_no_results), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
                     results.forEach { result -> PlaceRow(stringResource(R.string.booking_address), result.address, true) { select(result) } }
                 }
+                LiveRideMap(saved.firstOrNull()?.point, null, emptyList(), onPick = { select(it) })
                 TextButton(onClick = { manual = !manual }, enabled = !searching) { Text(stringResource(if (manual) R.string.booking_search_address else R.string.booking_enter_coordinates)) }
                 saved.forEach { place -> PlaceRow(place.label, place.point.address, !searching) { select(place.point) } }
             }
@@ -352,11 +362,12 @@ internal fun ProductCards(products: List<RideProduct>, chosen: RideProduct?, pas
 }
 
 @Composable
-internal fun ReviewFare(product: RideProduct, pickup: PlacePoint, destination: PlacePoint, fare: VehicleFare, passengers: Int, scheduled: Instant?, clock: () -> Instant = Instant::now) {
+internal fun ReviewFare(product: RideProduct, pickup: PlacePoint, destination: PlacePoint, fare: VehicleFare, passengers: Int, scheduled: Instant?, clock: () -> Instant = Instant::now, busy: Boolean = false, attempted: Boolean = false, confirm: () -> Unit = {}, liveMap: Boolean = false) {
     var now by remember { mutableStateOf(clock()) }
     LaunchedEffect(fare.id) { while (true) { now = clock(); delay(1000) } }
     Text(stringResource(R.string.booking_vehicle_estimate), style = T.Title, color = C.Ink)
-    Text(product.vehicle, style = T.Supporting, color = C.Muted)
+    Text("Ravu " + product.code.replaceFirstChar { it.uppercase() }, style = T.Supporting, color = C.Muted)
+    if (liveMap) LiveRideMap(pickup, destination, fare.geometry)
     Spacer(Modifier.height(18.dp))
     PlaceRow(stringResource(R.string.booking_pickup), pickup.address, false, {})
     PlaceRow(stringResource(R.string.booking_where_to), destination.address, false, {})
@@ -378,7 +389,7 @@ internal fun ReviewFare(product: RideProduct, pickup: PlacePoint, destination: P
         Text(stringResource(R.string.booking_contract_pending), style = T.Supporting.copy(fontSize = 13.sp), modifier = Modifier.fillMaxWidth().padding(14.dp))
     }
     Spacer(Modifier.height(20.dp))
-    IdentityButton(R.string.booking_confirm, enabled = false) {}
+    IdentityButton(R.string.booking_confirm, enabled = !busy && fare.productId == product.id && fare.passengers == passengers && (attempted || fare.expiresAt > now), onClick = confirm)
 }
 
 private fun displaySchedule(instant: Instant) = instant.atZone(darZone).format(DateTimeFormatter.ofPattern("EEE, dd MMM HH:mm 'EAT'"))
