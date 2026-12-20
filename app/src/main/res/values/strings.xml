@@ -195,7 +195,7 @@
     <string name="booking_quote_expired">Estimate expired.</string>
     <string name="booking_quote_seconds">Estimate expires in %1$d s</string>
     <string name="booking_simulated">Simulated routing estimate.</string>
-    <string name="booking_contract_pending">Pay cash to the driver. Share may match other riders with the same pickup and destination.</string>
+    <string name="booking_contract_pending">Pay cash to the driver. Share may match other riders along your route, within the configured detour limit.</string>
     <string name="booking_confirm">Confirm booking</string>
     <string name="booking_schedule_title">A ride, right on time.</string>
     <string name="booking_schedule_subtitle">Choose when you’d like to be picked up.</string>

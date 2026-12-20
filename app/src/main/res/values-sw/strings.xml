@@ -195,7 +195,7 @@
     <string name="booking_quote_expired">Makadirio yameisha muda.</string>
     <string name="booking_quote_seconds">Makadirio yataisha baada ya sekunde %1$d</string>
     <string name="booking_simulated">Makadirio ya njia ya majaribio.</string>
-    <string name="booking_contract_pending">Lipa dereva kwa fedha taslimu. Share inaweza kukuunganisha na abiria wenye sehemu sawa za kupandia na kushukia.</string>
+    <string name="booking_contract_pending">Lipa dereva kwa fedha taslimu. Share inaweza kukuunganisha na abiria walio katika njia yako, ndani ya muda wa ziada uliowekwa.</string>
     <string name="booking_confirm">Thibitisha safari</string>
     <string name="booking_schedule_title">Safari kwa wakati.</string>
     <string name="booking_schedule_subtitle">Chagua wakati unaotaka kuchukuliwa.</string>
