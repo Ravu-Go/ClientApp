@@ -211,4 +211,9 @@
     <string name="booking_reference">Namba ya safari %1$s</string>
     <string name="booking_map_pick">Gusa ramani kuchagua eneo</string>
     <string name="booking_map_unavailable">Ramani haipatikani</string>
+    <string name="booking_continue_share">Endelea na Share</string>
+    <string name="booking_continue_go">Endelea na Go</string>
+    <string name="booking_continue_xl">Endelea na XL</string>
+    <string name="booking_private_ride">Safari binafsi</string>
+    <string name="booking_price_pending">Nauli inasubiri</string>
 </resources>

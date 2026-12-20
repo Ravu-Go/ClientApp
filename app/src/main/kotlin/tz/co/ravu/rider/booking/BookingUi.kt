@@ -61,6 +61,7 @@ internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: ()
     var scheduled by remember { mutableStateOf<Instant?>(null) }
     var product by remember { mutableStateOf<RideProduct?>(null) }
     var fare by remember { mutableStateOf<VehicleFare?>(null) }
+    var previews by remember { mutableStateOf<Map<String, VehicleFare>>(emptyMap()) }
     var receipt by remember { mutableStateOf<BookingReceipt?>(null) }
     var bookingAttempted by remember { mutableStateOf(false) }
     var quoteKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
@@ -134,16 +135,30 @@ internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: ()
                 {
                     request {
                         products = repo.rideProducts(requireNotNull(area))
-                        product = null; fare = null; quoteKey = UUID.randomUUID().toString()
+                        product = products.firstOrNull { it.code == "share" && it.allows(passengers) }
+                            ?: products.firstOrNull { it.allows(passengers) }
+                        fare = null
+                        previews = emptyMap()
+                        quoteKey = UUID.randomUUID().toString()
                         page = PlannerPage.Products
+                        for (option in products.filter { it.allows(passengers) }) {
+                            try {
+                                val preview = repo.vehicleFare(requireNotNull(area), option, requireNotNull(pickup), requireNotNull(destination), UUID.randomUUID().toString(), passengers)
+                                previews = previews + (option.id to preview)
+                            } catch (failure: IdentityException) {
+                                if (failure.reason !in setOf(IdentityError.Unavailable, IdentityError.Invalid)) throw failure
+                            }
+                        }
                     }
                 })
             PlannerPage.Products -> RideChoicesContent(pickup, destination, products, product, passengers, busy,
                 { product = it; fare = null; quoteKey = UUID.randomUUID().toString() },
                 { request {
-                    fare = repo.vehicleFare(requireNotNull(area), requireNotNull(product), requireNotNull(pickup), requireNotNull(destination), quoteKey, passengers)
+                    val selected = requireNotNull(product)
+                    fare = previews[selected.id]?.takeIf { it.expiresAt > Instant.now() }
+                        ?: repo.vehicleFare(requireNotNull(area), selected, requireNotNull(pickup), requireNotNull(destination), quoteKey, passengers)
                     page = PlannerPage.Review
-                } }, liveMap = true)
+                } }, liveMap = true, previews = previews)
             PlannerPage.Review -> {
                 if (fare != null && product != null && pickup != null && destination != null) {
                     if (receipt != null) {
@@ -235,13 +250,28 @@ internal fun DestinationContent(pickup: PlacePoint?, destination: PlacePoint?, p
 
 @Composable
 internal fun RideChoicesContent(pickup: PlacePoint?, destination: PlacePoint?, products: List<RideProduct>, selected: RideProduct?,
-                                passengers: Int, busy: Boolean, choose: (RideProduct) -> Unit, estimate: () -> Unit, liveMap: Boolean = false) {
-    LiveRideMap(pickup, destination, emptyList(), enabled = liveMap)
-    Spacer(Modifier.height(16.dp))
-    ProductCards(products, selected, passengers, busy, choose)
-    Text(stringResource(R.string.booking_tariff_note), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
+                                passengers: Int, busy: Boolean, choose: (RideProduct) -> Unit, estimate: () -> Unit, liveMap: Boolean = false,
+                                previews: Map<String, VehicleFare> = emptyMap(), clock: () -> Instant = Instant::now) {
+    var now by remember { mutableStateOf(clock()) }
+    LaunchedEffect(previews) { while (true) { now = clock(); delay(1000) } }
+    val available = previews.filterValues { it.expiresAt > now }
+    val route = selected?.id?.let(available::get)
+    LiveRideMap(pickup, destination, route?.geometry.orEmpty(), enabled = liveMap, mapHeight = 280.dp)
+    route?.let {
+        Surface(color = C.Navy, shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(top = 4.dp)) {
+            Text(stringResource(R.string.booking_distance_time, it.distanceMeters / 1000.0, it.durationSeconds / 60), color = C.White,
+                style = T.Tag, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+    }
     Spacer(Modifier.height(12.dp))
-    IdentityButton(R.string.booking_estimate, !busy && selected?.allows(passengers) == true, onClick = estimate)
+    ProductCards(products, selected, passengers, busy, choose, available)
+    val action = when (selected?.code) {
+        "share" -> R.string.booking_continue_share
+        "go" -> R.string.booking_continue_go
+        "xl" -> R.string.booking_continue_xl
+        else -> R.string.booking_estimate
+    }
+    IdentityButton(action, !busy && selected?.allows(passengers) == true, onClick = estimate)
 }
 
 @Composable
@@ -328,18 +358,22 @@ private fun PointPicker(saved: List<SavedPlace>, select: (PlacePoint) -> Unit, c
 }
 
 @Composable
-internal fun ProductCards(products: List<RideProduct>, chosen: RideProduct?, passengers: Int, busy: Boolean, choose: (RideProduct) -> Unit) {
-    Text(stringResource(R.string.booking_choose), style = T.Title, color = C.Ink)
-    Text(stringResource(R.string.booking_passengers, passengers), style = T.Supporting, color = C.Muted)
-    Spacer(Modifier.height(14.dp))
+internal fun ProductCards(products: List<RideProduct>, chosen: RideProduct?, passengers: Int, busy: Boolean, choose: (RideProduct) -> Unit, previews: Map<String, VehicleFare> = emptyMap()) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(stringResource(R.string.booking_choose), style = T.Title, color = C.Ink)
+        Surface(color = C.Pale, shape = RoundedCornerShape(18.dp)) {
+            Text(stringResource(R.string.booking_passengers, passengers), style = T.Tag, color = C.Blue, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+    }
+    Spacer(Modifier.height(10.dp))
     listOf("share", "go", "xl").forEach { code ->
         val product = products.singleOrNull { it.code == code }
         val enabled = product != null && product.allows(passengers) && !busy
         val name = when (code) { "share" -> "Ravu Share"; "go" -> "Ravu Go"; else -> "Ravu XL" }
         Surface(onClick = { product?.let(choose) }, enabled = enabled,
-            color = if (chosen?.code == code) C.Pale else C.White, shape = RoundedCornerShape(16.dp),
+            color = C.White, shape = RoundedCornerShape(16.dp),
             border = BorderStroke(if (chosen?.code == code) 2.dp else 1.dp, if (chosen?.code == code) C.Blue else C.Line),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 92.dp)) {
+            modifier = Modifier.fillMaxWidth().heightIn(min = 86.dp)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (product == null || product.vehicle == "car") {
                     Image(painterResource(R.drawable.ravu_vehicle), null, modifier = Modifier.width(70.dp).height(55.dp))
@@ -352,9 +386,19 @@ internal fun ProductCards(products: List<RideProduct>, chosen: RideProduct?, pas
                 Column(Modifier.weight(1f)) {
                     Text(name, style = T.Label, color = C.Ink)
                     Text(if (product == null) stringResource(R.string.booking_unavailable) else stringResource(R.string.booking_max_passengers, product.maxPassengers), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
-                    if (product?.code == "share") Text(stringResource(R.string.booking_pool_rules, product.maxCoRiders, product.maxDetourSeconds / 60), style = T.Supporting.copy(fontSize = 12.sp), color = C.Muted)
+                    if (product?.code == "share") Text(stringResource(R.string.booking_pool_rules, product.maxCoRiders, product.maxDetourSeconds / 60), style = T.Supporting.copy(fontSize = 11.sp), color = C.Muted)
+                    else if (product != null) Text(stringResource(R.string.booking_private_ride), style = T.Supporting.copy(fontSize = 12.sp), color = C.Muted)
                 }
-                RadioButton(selected = chosen?.code == code, enabled = enabled, onClick = null)
+                Column(horizontalAlignment = Alignment.End) {
+                    val preview = product?.id?.let(previews::get)
+                    if (preview != null) {
+                        Text("%,d".format(Locale.ROOT, preview.amount), style = T.Label, color = C.Ink)
+                        Text("TZS", style = T.Supporting.copy(fontSize = 11.sp), color = C.Muted)
+                    } else if (product != null) {
+                        Text(stringResource(R.string.booking_price_pending), style = T.Supporting.copy(fontSize = 11.sp), color = C.Muted)
+                    }
+                    if (chosen?.code == code) RadioButton(selected = true, enabled = enabled, onClick = null)
+                }
             }
         }
         Spacer(Modifier.height(12.dp))

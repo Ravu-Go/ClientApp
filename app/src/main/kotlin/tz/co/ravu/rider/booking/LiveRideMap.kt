@@ -73,7 +73,7 @@ private object MapTiles {
 }
 
 @Composable
-internal fun LiveRideMap(pickup: PlacePoint?, destination: PlacePoint?, route: List<PlacePoint>, enabled: Boolean = true, onPick: ((PlacePoint) -> Unit)? = null) {
+internal fun LiveRideMap(pickup: PlacePoint?, destination: PlacePoint?, route: List<PlacePoint>, enabled: Boolean = true, onPick: ((PlacePoint) -> Unit)? = null, mapHeight: androidx.compose.ui.unit.Dp = 220.dp) {
     val context = LocalContext.current
     val points = listOfNotNull(pickup, destination) + route
     val centralLat = if (points.isEmpty()) -6.7924 else points.map { it.latitude }.average()
@@ -88,7 +88,7 @@ internal fun LiveRideMap(pickup: PlacePoint?, destination: PlacePoint?, route: L
         tiles = if (enabled) MapTiles.visible(MapTiles.client(context.cacheDir), zoom, left, top) else emptyMap()
     }
     Column {
-        Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)).background(C.Surface)) {
+        Box(Modifier.fillMaxWidth().height(mapHeight).clip(RoundedCornerShape(16.dp)).background(C.Surface)) {
             val click = if (onPick == null) Modifier else Modifier.pointerInput(zoom, left, top) {
                 detectTapGestures { pos -> onPick(tileLocation((left + pos.x / (size.width / 3f)).toDouble(), (top + (pos.y + (size.width - size.height) / 2f) / (size.width / 3f)).toDouble(), zoom)) }
             }
@@ -112,7 +112,7 @@ internal fun LiveRideMap(pickup: PlacePoint?, destination: PlacePoint?, route: L
             if (tiles.isEmpty()) Text(stringResource(R.string.booking_map_unavailable), modifier = Modifier.align(Alignment.Center), color = C.Muted, style = T.Supporting)
             Text("© OpenStreetMap contributors", color = C.Ink, style = T.Tag, modifier = Modifier.align(Alignment.BottomEnd).background(C.White).padding(4.dp))
         }
-        if (enabled) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (enabled && onPick != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { zoom = (zoom-1).coerceAtLeast(8) }) { Text("−") }
             TextButton(onClick = { zoom = (zoom+1).coerceAtMost(18) }) { Text("+") }
             TextButton(onClick = { val p = tileLocation(projected.first-1, projected.second, zoom); center = p.latitude to p.longitude }) { Text("←") }

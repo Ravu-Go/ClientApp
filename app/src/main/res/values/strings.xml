@@ -211,4 +211,9 @@
     <string name="booking_reference">Booking reference %1$s</string>
     <string name="booking_map_pick">Tap a map location to select it</string>
     <string name="booking_map_unavailable">Map tiles unavailable</string>
+    <string name="booking_continue_share">Continue with Share</string>
+    <string name="booking_continue_go">Continue with Go</string>
+    <string name="booking_continue_xl">Continue with XL</string>
+    <string name="booking_private_ride">Private ride</string>
+    <string name="booking_price_pending">Fare pending</string>
 </resources>

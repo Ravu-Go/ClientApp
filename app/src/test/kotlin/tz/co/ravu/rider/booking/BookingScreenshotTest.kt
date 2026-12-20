@@ -30,7 +30,15 @@ class BookingScreenshotTest {
 
     @Test fun productChoices() = paparazzi.snapshot(name = "products") {
         IdentityPage(R.string.booking_choose, {}) {
-            RideChoicesContent(pickup, destination, listOf(share), share, 1, false, {}, {})
+            val shared = share.copy(id = "share")
+            val go = share.copy(code = "go", id = "go", maxCoRiders = 0, maxDetourSeconds = 0)
+            val xl = go.copy(code = "xl", id = "xl")
+            val previews = mapOf(
+                "share" to VehicleFare("s", 4500, 12400, 1560, now.plusSeconds(300), true, "share", geometry = listOf(pickup, destination)),
+                "go" to VehicleFare("g", 6500, 12400, 1560, now.plusSeconds(300), true, "go"),
+                "xl" to VehicleFare("x", 9500, 12400, 1560, now.plusSeconds(300), true, "xl"),
+            )
+            RideChoicesContent(pickup, destination, listOf(shared, go, xl), shared, 1, false, {}, {}, previews = previews, clock = { now })
         }
     }
 
