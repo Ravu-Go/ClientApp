@@ -44,7 +44,7 @@ private enum class PlannerPage { Destination, Products, Review, Schedule, SavedP
 private val darZone = ZoneId.of("Africa/Dar_es_Salaam")
 
 @Composable
-internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: () -> Unit, close: () -> Unit) {
+internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: () -> Unit, close: () -> Unit, openTrip: (String) -> Unit = {}) {
     val initial = when (entry) {
         R.string.schedule -> PlannerPage.Schedule
         R.string.home_place, R.string.work, R.string.see_all, R.string.profile_saved_locations -> PlannerPage.SavedPlaces
@@ -63,6 +63,7 @@ internal fun BookingFlow(entry: Int, repo: IdentityRepository, onSessionLost: ()
     var fare by remember { mutableStateOf<VehicleFare?>(null) }
     var previews by remember { mutableStateOf<Map<String, VehicleFare>>(emptyMap()) }
     var receipt by remember { mutableStateOf<BookingReceipt?>(null) }
+    LaunchedEffect(receipt?.id) { receipt?.let { openTrip(it.id) } }
     var bookingAttempted by remember { mutableStateOf(false) }
     var quoteKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
     var busy by remember { mutableStateOf(false) }

@@ -132,6 +132,17 @@ class IdentityRepository(private val api: RiderApi, private val storage: Session
         authorized { api.vehicleFare(it.access, it.userId, area, product, pickup, destination, key, passengers) }
     suspend fun book(fare: VehicleFare, scheduled: Instant?) = authorized { api.book(it.access, it.userId, fare, scheduled) }
 
+    internal suspend fun trips() = authorized { api.trips(it.access, it.userId) }
+    internal suspend fun trip(id: String) = authorized { api.trip(it.access, it.userId, id) }
+    internal suspend fun cancelTrip(trip: tz.co.ravu.rider.trip.ActiveTrip, reason: String, key: String) = authorized { api.cancelTrip(it.access, it.userId, trip, reason, key) }
+    internal suspend fun messages(trip: tz.co.ravu.rider.trip.ActiveTrip) = authorized { api.messages(it.access, it.userId, trip) }
+    internal suspend fun sendMessage(trip: tz.co.ravu.rider.trip.ActiveTrip, message: String, key: String) = authorized { api.sendMessage(it.access, it.userId, trip, message, key) }
+    internal suspend fun shareTrip(trip: tz.co.ravu.rider.trip.ActiveTrip, key: String) = authorized { api.shareTrip(it.access, it.userId, trip, key) }
+    internal suspend fun revokeTripShare(id: String, share: String) = authorized { api.revokeTripShare(it.access, id, share) }
+    internal suspend fun incidents(id: String) = authorized { api.incidents(it.access, it.userId, id) }
+    internal suspend fun sos(id: String, key: String) = authorized { api.sos(it.access, it.userId, id, key) }
+    internal suspend fun tripSupport(id: String, message: String, key: String) = authorized { api.tripSupport(it.access, it.userId, id, message, key) }
+
     suspend fun photo(id: String): ByteArray = authorized { session ->
         if (id != session.userId) throw IdentityException(IdentityError.Forbidden)
         api.photo(session.access, id)

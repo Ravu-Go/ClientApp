@@ -56,7 +56,7 @@ private enum class RiderTab(@param:StringRes val label: Int, val icon: ImageVect
 }
 
 @Composable
-fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: String = "Home", bookingContent: (@Composable (Int, () -> Unit) -> Unit)? = null, accountContent: (@Composable (Boolean, (Boolean) -> Unit, (Int) -> Unit) -> Unit)? = null) {
+fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: String = "Home", bookingContent: (@Composable (Int, () -> Unit) -> Unit)? = null, tripsContent: (@Composable () -> Unit)? = null, accountContent: (@Composable (Boolean, (Boolean) -> Unit, (Int) -> Unit) -> Unit)? = null) {
     RavuTheme {
         var selected by rememberSaveable { mutableStateOf(initialTab) }
         val tab = RiderTab.valueOf(selected)
@@ -81,7 +81,7 @@ fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: Stri
                     if (tab == RiderTab.Home) Header { open(R.string.notifications) }
                     when (tab) {
                         RiderTab.Home -> Home(connection, onRetry, open, accountContent != null)
-                        RiderTab.Trips -> TripsPlaceholder()
+                        RiderTab.Trips -> if (tripsContent != null) tripsContent() else TripsPlaceholder()
                         RiderTab.Wallet -> WalletPlaceholder(open)
                         RiderTab.Account -> if (accountContent != null) accountContent(editing, { editing = it }, open) else TabNotice(R.string.account, R.string.account_pending)
                     }

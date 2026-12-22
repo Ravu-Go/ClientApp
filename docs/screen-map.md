@@ -19,3 +19,11 @@ Ride-first Home is provisionally adopted. Earlier marketplace-first navigation a
 ## Original artwork and live-state differences
 
 The onboard mountain (14:1113), vehicle (14:526), ride sharing photo (14:1131), safety portrait (14:1180), safety map (14:1187) and shared Ravu passenger card pattern were exported as isolated design layers through Figma. The white wordmark is the existing Ravu brand asset. The onboarding map is illustrative artwork only. Compose owns every interactive control. Sample wallet balances, trip entries, fare amounts, mock account identity and prototype-only success messages are excluded. Android renders system bars, accessibility scaling and keyboard insets. Registration, live OTP expiry, secure contact proof and preferences use matching design tokens to cover states beyond the prototype. Google/Apple and legal destinations remain unavailable until configured.
+
+### Milestone 4 — active trips and safety
+
+- `14:767` driver arriving and `14:836` live trip: `trip/RidePanel`, server-authoritative driver, pickup code, ETA, route and participant controls.
+- `14:416` safety, `14:1018` SOS confirmation and `14:981` SOS demo: `trip/TripFlow` safety/SOS/incident pages. Prototype completion/call buttons are replaced with actual server receipt and responder states.
+- Active rides and open incidents are recoverable from Trips; messages, cancellation, sharing and support use authenticated endpoints.
+- Dynamic imagery remains the verified live route; the current server contract supplies driver identity and vehicle text, but no driver photo, actual co-rider count, or rider-facing driver coordinates. Display only supplied data.
+- Private channel disconnect recovery currently uses foreground polling. Reverb subscription and recipient-facing HTML share experience require separate integration verification.

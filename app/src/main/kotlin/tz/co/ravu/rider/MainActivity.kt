@@ -16,6 +16,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import tz.co.ravu.rider.identity.*
 import tz.co.ravu.rider.booking.BookingFlow
+import tz.co.ravu.rider.trip.*
+import tz.co.ravu.rider.designsystem.RavuTheme
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -91,7 +93,16 @@ class MainActivity : AppCompatActivity() {
                 IdentityPhase.Phone -> if (seen) PhoneContent(state, now, identity::sendCode, onBack = { welcomePage = 2; seen = false })
                     else OnboardingContent(welcomePage, { if (welcomePage < 2) welcomePage++ else finishWelcome() }, finishWelcome)
                 IdentityPhase.Otp -> OtpContent(state, now, identity::verify, identity::resend, identity::editPhone)
-                IdentityPhase.Ready -> RiderApp(connection, model::refresh, bookingContent = { entry, close -> BookingFlow(entry, identity.bookingRepository, identity::restore, close) }) { editing, setEditing, open -> AccountPanel(state, identity, editing, setEditing, open) }
+                IdentityPhase.Ready -> key(state.profile?.id) {
+                    var activeTripId by rememberSaveable { mutableStateOf<String?>(null) }
+                    val openTrip: (String) -> Unit = { activeTripId = it }
+                    RavuTheme {
+                        val id = activeTripId
+                        if (id != null) TripFlow(id, identity.bookingRepository, identity::restore) { activeTripId = null }
+                        else RiderApp(connection, model::refresh, bookingContent = { entry, close -> BookingFlow(entry, identity.bookingRepository, identity::restore, close, openTrip) },
+                            tripsContent = { ActiveTrips(identity.bookingRepository, identity::restore, openTrip) }) { editing, setEditing, open -> AccountPanel(state, identity, editing, setEditing, open) }
+                    }
+                }
             }
         }
     }

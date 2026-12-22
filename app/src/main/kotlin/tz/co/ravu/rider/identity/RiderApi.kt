@@ -4,11 +4,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.time.Instant
 import tz.co.ravu.rider.booking.*
+import tz.co.ravu.rider.trip.*
 import java.util.concurrent.TimeUnit
 
 /** Only constructed from EndpointPolicy in the running app. Tests use a local MockWebServer. */
@@ -164,6 +166,62 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         send("POST", "me/photo", token, body)
     }
     suspend fun removePhoto(token: String) { send("DELETE", "me/photo", token) }
+    internal suspend fun trips(token: String, user: String): List<TripSummary> {
+        val active = activeTripStatuses.flatMap { status -> allPages("rides", token, mapOf("status" to status)) }
+            .map { readSummary(it, user) }.filter { it.status in activeTripStatuses }.distinctBy { it.id }
+        val openIncidents = allPages("incidents", token).filter { it.string("user_id") == user && it.string("status") != "resolved" }
+        val safetyRides = openIncidents.map { checkedId(it.required("ride_id")) }.distinct().filter { ride -> active.none { it.id == ride } }
+        return active + safetyRides.map { ride -> trip(token, user, ride).let { TripSummary(it.id, it.status, it.destination.address) } }
+    }
+
+    internal suspend fun trip(token: String, user: String, id: String) =
+        readActiveTrip(send("GET", "rides/${checkedId(id)}", token).child("data"), user, id)
+
+    internal suspend fun cancelTrip(token: String, user: String, trip: ActiveTrip, reason: String, key: String) {
+        val body = buildJsonObject { put("reason", reason); put("version", trip.version) }.toString().toRequestBody(jsonMedia)
+        val result = send("POST", "rides/${checkedId(trip.id)}/cancel", token, body, key = key).child("data")
+        if (result.string("id") != trip.id || result.string("rider_id") != user || result.string("status") != "cancelled") throw IdentityException(IdentityError.BadResponse)
+    }
+
+    internal suspend fun messages(token: String, user: String, trip: ActiveTrip): List<TripMessage> =
+        allPages("rides/${checkedId(trip.id)}/messages", token).map {
+            if (it.string("ride_id") != trip.id || it.integer("channel_epoch") != trip.epoch || it.string("sender_id") !in setOf(user, trip.driverId))
+                throw IdentityException(IdentityError.Forbidden)
+            TripMessage(checkedId(it.required("id")), it.string("sender_id") == user, it.required("body"))
+        }
+
+    internal suspend fun sendMessage(token: String, user: String, trip: ActiveTrip, message: String, key: String) {
+        val body = buildJsonObject { put("body", message) }.toString().toRequestBody(jsonMedia)
+        val result = send("POST", "rides/${checkedId(trip.id)}/messages", token, body, key = key).child("data")
+        if (result.string("ride_id") != trip.id || result.string("sender_id") != user || result.integer("channel_epoch") != trip.epoch) throw IdentityException(IdentityError.BadResponse)
+    }
+
+    internal suspend fun shareTrip(token: String, user: String, trip: ActiveTrip, key: String): TripShare {
+        val data = send("POST", "rides/${checkedId(trip.id)}/shares", token, key = key).child("data")
+        val share = data.child("share")
+        val url = data.required("share_url").toHttpUrlOrNull() ?: throw IdentityException(IdentityError.BadResponse)
+        if (share.string("ride_id") != trip.id || share.string("user_id") != user || share.integer("channel_epoch") != trip.epoch ||
+            !url.isHttps || url.host != base?.host || url.port != base?.port || url.username.isNotEmpty() || url.password.isNotEmpty() ||
+            url.query != null || url.fragment != null || !url.encodedPath.matches(Regex("/api/v1/shared-trips/[A-Za-z0-9]{64}"))) throw IdentityException(IdentityError.BadResponse)
+        return TripShare(checkedId(share.required("id")), url.toString(), share.required("expires_at"))
+    }
+
+    internal suspend fun revokeTripShare(token: String, id: String, share: String) {
+        if (!send("DELETE", "rides/${checkedId(id)}/shares/${checkedId(share)}", token).child("data").flag("revoked")) throw IdentityException(IdentityError.BadResponse)
+    }
+
+    internal suspend fun incidents(token: String, user: String, ride: String): List<TripIncident> =
+        allPages("incidents", token).filter { it.string("ride_id") == ride }.map { readIncident(it, user, ride) }
+
+    internal suspend fun sos(token: String, user: String, ride: String, key: String): TripIncident =
+        readIncident(send("POST", "rides/${checkedId(ride)}/sos", token, key = key).child("data"), user, ride)
+
+    internal suspend fun tripSupport(token: String, user: String, ride: String, message: String, key: String) {
+        val body = buildJsonObject { put("subject", "Trip support"); put("category", "ride_dispute"); put("body", message); put("ride_id", checkedId(ride).toLong()) }.toString().toRequestBody(jsonMedia)
+        val data = send("POST", "support-tickets", token, body, key = key).child("data")
+        if (data.string("user_id") != user || data.string("ride_id") != ride) throw IdentityException(IdentityError.BadResponse)
+    }
+
     suspend fun photo(token: String, id: String): ByteArray = withContext(Dispatchers.IO) {
         if (!id.matches(Regex("[0-9]+"))) throw IdentityException(IdentityError.BadResponse)
         try {
