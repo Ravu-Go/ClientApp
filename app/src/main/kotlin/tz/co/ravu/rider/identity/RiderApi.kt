@@ -11,6 +11,7 @@ import java.io.IOException
 import java.time.Instant
 import tz.co.ravu.rider.booking.*
 import tz.co.ravu.rider.trip.*
+import tz.co.ravu.rider.account.*
 import java.util.concurrent.TimeUnit
 
 /** Only constructed from EndpointPolicy in the running app. Tests use a local MockWebServer. */
@@ -170,6 +171,42 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         if (!socketId.matches(Regex("[0-9]+\\.[0-9]+")) || !channel.startsWith("private-session.")) throw IdentityException(IdentityError.Invalid)
         val body = buildJsonObject { put("socket_id", socketId); put("channel_name", channel) }.toString().toRequestBody(jsonMedia)
         return send("POST", "broadcasting/auth", token, body).required("auth")
+    }
+
+    internal suspend fun receipt(token: String, id: String) = readReceipt(send("GET", "rides/${checkedId(id)}/receipt", token).child("data"), id)
+    internal suspend fun rateRide(token: String, user: String, id: String, rating: Int, note: String) {
+        val body = buildJsonObject { put("rating", rating); if (note.isNotBlank()) put("comment", note) }.toString().toRequestBody(jsonMedia)
+        val result = send("POST", "rides/${checkedId(id)}/ratings", token, body, key = "rating-$id").child("data")
+        if (result.string("ride_id") != id || result.string("user_id") != user || result.integer("rating") != rating) throw IdentityException(IdentityError.BadResponse)
+    }
+    internal suspend fun history(token: String, user: String) = allPages("rides", token).map { readSummary(it, user) }
+    internal suspend fun notifications(token: String, user: String, locale: String) = allPages("notifications", token).map { readNotice(it, user, locale) }
+    internal suspend fun readNotification(token: String, user: String, id: String, locale: String) = readNotice(send("PUT", "notifications/${checkedId(id)}/read", token, "{}".toRequestBody(jsonMedia)).child("data"), user, locale)
+    internal suspend fun readAllNotifications(token: String) { send("PUT", "notifications/read-all", token, "{}".toRequestBody(jsonMedia)).child("data").integer("updated") }
+    internal suspend fun preferences(token: String) = readPreferences(send("GET", "me/notification-preferences", token).child("data"))
+    internal suspend fun savePreference(token: String, key: String, value: Boolean): Map<String, Boolean> {
+        if (key !in preferenceKeys) throw IdentityException(IdentityError.Invalid)
+        return readPreferences(send("PATCH", "me/notification-preferences", token, buildJsonObject { put(key, value) }.toString().toRequestBody(jsonMedia)).child("data"))
+    }
+    internal suspend fun supportCases(token: String, user: String) = allPages("support-tickets", token).map { readCase(it, user) }
+    internal suspend fun supportCase(token: String, user: String, id: String) = readCaseDetail(send("GET", "support-tickets/${checkedId(id)}", token).child("data"), user, id)
+    internal suspend fun submitSupport(token: String, user: String, category: String, subject: String, message: String, rideId: String?, key: String): SupportCase {
+        val body = buildJsonObject { put("category", category); put("subject", subject); put("body", message); rideId?.let { put("ride_id", checkedId(it).toLong()) } }.toString().toRequestBody(jsonMedia)
+        return readCase(send("POST", "support-tickets", token, body, key = key).child("data"), user)
+    }
+    internal suspend fun replySupport(token: String, user: String, id: String, message: String, key: String) {
+        val result = send("POST", "support-tickets/${checkedId(id)}/messages", token, buildJsonObject { put("body", message) }.toString().toRequestBody(jsonMedia), key = key).child("data")
+        if (result.string("support_ticket_id") != id || result.string("user_id") != user || result.flag("internal")) throw IdentityException(IdentityError.BadResponse)
+    }
+    internal suspend fun closureProof(token: String, user: String): ClosureProof {
+        val data = send("GET", "me", token).child("data").child("user")
+        if (readRider(data).id != user) throw IdentityException(IdentityError.Forbidden)
+        return ClosureProof(challenge(data.required("phone"), null), data.integer("version"))
+    }
+    internal suspend fun closeAccount(token: String, user: String, proof: ClosureProof, code: String, reason: String) {
+        val body = buildJsonObject { put("challenge_id", proof.challenge.id); put("code", code); put("version", proof.version); put("reason", reason) }.toString().toRequestBody(jsonMedia)
+        val result = send("DELETE", "me", token, body).child("data")
+        if (result.string("id") != user || result.string("status") != "closed" || !result.flag("sessions_revoked")) throw IdentityException(IdentityError.BadResponse)
     }
 
     internal suspend fun trips(token: String, user: String): List<TripSummary> {

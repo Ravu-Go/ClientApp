@@ -38,6 +38,7 @@ import tz.co.ravu.rider.designsystem.RavuColors as C
 import tz.co.ravu.rider.designsystem.RavuType as T
 import tz.co.ravu.rider.designsystem.RavuIcons as I
 import tz.co.ravu.rider.identity.*
+import tz.co.ravu.rider.account.CompletionFlow
 
 private fun newKey() = UUID.randomUUID().toString()
 private fun statusLabel(status: String) = when (status) {
@@ -86,7 +87,7 @@ internal fun ActiveTrips(repo: IdentityRepository, sessionLost: () -> Unit, open
 private enum class TripPage { Ride, Safety, Sos, Incident, Messages, Support }
 
 @Composable
-internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> Unit, close: () -> Unit) {
+internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> Unit, initialReceipt: Boolean = false, close: () -> Unit) {
     var ride by remember(id) { mutableStateOf<ActiveTrip?>(null) }
     var page by remember(id) { mutableStateOf(TripPage.Ride) }
     var stale by remember(id) { mutableStateOf(true) }
@@ -210,6 +211,10 @@ internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> U
     val current = ride
     if (current == null) {
         IdentityPage(R.string.trips, ::back) { IdentityNoticeView(error, null); if (error == null) CircularProgressIndicator(); IdentityButton(R.string.retry, !busy) { act { refresh() } } }
+        return
+    }
+    if (page == TripPage.Ride && current.status in setOf("awaiting_fare", "completed")) {
+        CompletionFlow(current, repo, sessionLost, close, onIncident = if (incident != null) ({ page = TripPage.Incident }) else null, initialReceipt = initialReceipt)
         return
     }
     when (page) {

@@ -106,7 +106,7 @@ internal fun AccountPanel(state: IdentityState, model: IdentityViewModel, editin
             when (item) {
                 R.string.profile_edit -> setEditing(true)
                 R.string.profile_settings -> preferences = true
-                R.string.profile_saved_locations -> open(item)
+                R.string.profile_saved_locations, R.string.notifications, R.string.profile_support -> open(item)
                 else -> unavailable = item
             }
         }
@@ -115,6 +115,7 @@ internal fun AccountPanel(state: IdentityState, model: IdentityViewModel, editin
     if (preferences) AlertDialog(onDismissRequest = { preferences = false }, title = { Text(stringResource(R.string.profile_settings)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             EditProfileFields(profile, state.busy, model::save, model::saveAccessibility)
+            TextButton(onClick = { preferences = false; open(R.string.m5_close_account) }, enabled = !state.busy) { Text(stringResource(R.string.m5_close_account), color = C.Error) }
         } }, confirmButton = { TextButton(onClick = { preferences = false }) { Text(stringResource(R.string.close)) } })
     unavailable?.let { item -> AlertDialog(onDismissRequest = { unavailable = null }, title = { Text(stringResource(item)) },
         text = { Text(stringResource(R.string.pending)) }, confirmButton = { TextButton(onClick = { unavailable = null }) { Text(stringResource(R.string.close)) } }) }

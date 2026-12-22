@@ -150,6 +150,24 @@ class IdentityRepository(private val api: RiderApi, private val storage: Session
         }
     }
 
+    internal suspend fun receipt(id: String) = authorized { api.receipt(it.access, id) }
+    internal suspend fun rateRide(id: String, rating: Int, note: String) = authorized { api.rateRide(it.access, it.userId, id, rating, note) }
+    internal suspend fun history() = authorized { api.history(it.access, it.userId) }
+    internal suspend fun notifications(locale: String) = authorized { api.notifications(it.access, it.userId, locale) }
+    internal suspend fun readNotification(id: String, locale: String) = authorized { api.readNotification(it.access, it.userId, id, locale) }
+    internal suspend fun readAllNotifications() = authorized { api.readAllNotifications(it.access) }
+    internal suspend fun preferences() = authorized { api.preferences(it.access) }
+    internal suspend fun savePreference(key: String, value: Boolean) = authorized { api.savePreference(it.access, key, value) }
+    internal suspend fun supportCases() = authorized { api.supportCases(it.access, it.userId) }
+    internal suspend fun supportCase(id: String) = authorized { api.supportCase(it.access, it.userId, id) }
+    internal suspend fun submitSupport(category: String, subject: String, message: String, rideId: String?, key: String) = authorized { api.submitSupport(it.access, it.userId, category, subject, message, rideId, key) }
+    internal suspend fun replySupport(id: String, message: String, key: String) = authorized { api.replySupport(it.access, it.userId, id, message, key) }
+    internal suspend fun closureProof() = authorized { api.closureProof(it.access, it.userId) }
+    internal suspend fun closeAccount(proof: tz.co.ravu.rider.account.ClosureProof, code: String, reason: String) = authorized {
+        api.closeAccount(it.access, it.userId, proof, code, reason)
+        storage.clear()
+    }
+
     internal suspend fun trips() = authorized { api.trips(it.access, it.userId) }
     internal suspend fun trip(id: String) = authorized { api.trip(it.access, it.userId, id) }
     internal suspend fun cancelTrip(trip: tz.co.ravu.rider.trip.ActiveTrip, reason: String, key: String) = authorized { api.cancelTrip(it.access, it.userId, trip, reason, key) }

@@ -3,15 +3,17 @@ package tz.co.ravu.rider.trip
 import kotlinx.serialization.json.*
 import tz.co.ravu.rider.booking.*
 import tz.co.ravu.rider.identity.*
+import java.time.Instant
 
 internal val activeTripStatuses = setOf("scheduled", "searching", "accepted", "arrived", "in_progress", "awaiting_fare")
 internal val contactTripStatuses = setOf("accepted", "arrived", "in_progress")
-internal data class TripSummary(val id: String, val status: String, val destination: String)
+internal data class TripSummary(val id: String, val status: String, val destination: String, val pickup: String = "", val product: String? = null,
+    val amount: Long? = null, val time: Instant? = null, val distance: Int? = null)
 internal data class ActiveTrip(val id: String, val status: String, val version: Int, val epoch: Int, val driverId: String?,
     val driver: String?, val phone: String?, val plate: String?, val vehicle: String?, val product: String?,
     val pickup: PlacePoint, val destination: PlacePoint, val route: List<PlacePoint>, val pickupCode: String?,
     val etaSeconds: Int?, val distanceMeters: Int?, val quoteDistance: Int, val quoteDuration: Int,
-    val driverHasPhoto: Boolean = false, val coRiderCount: Int? = null, val realtime: TripSocketConfig? = null) {
+    val driverHasPhoto: Boolean = false, val coRiderCount: Int? = null, val realtime: TripSocketConfig? = null, val riderRating: Int? = null) {
     val canContact get() = driverId != null && status in contactTripStatuses
     val canCancel get() = status in setOf("scheduled", "searching", "accepted", "arrived")
 }
@@ -24,7 +26,10 @@ internal fun checkedId(value: String): String = value.takeIf { it.matches(Regex(
 
 internal fun readSummary(json: JsonObject, user: String): TripSummary {
     if (json.string("rider_id") != user) throw IdentityException(IdentityError.Forbidden)
-    return TripSummary(checkedId(json.required("id")), json.required("status"), json.child("quote").required("destination_address"))
+    val quote = json.child("quote")
+    val time = listOf("scheduled_at", "ended_at", "created_at").firstNotNullOfOrNull { json.string(it)?.let { value -> runCatching { Instant.parse(value) }.getOrNull() } }
+    return TripSummary(checkedId(json.required("id")), json.required("status"), quote.required("destination_address"), quote.required("pickup_address"),
+        (quote["product_rules"] as? JsonObject)?.string("code"), json.string("fare_amount")?.toLongOrNull()?.takeIf { it >= 0 }, time, quote.string("distance_meters")?.toIntOrNull())
 }
 
 internal fun readActiveTrip(data: JsonObject, user: String, id: String): ActiveTrip {
@@ -53,7 +58,7 @@ internal fun readActiveTrip(data: JsonObject, user: String, id: String): ActiveT
         nav?.string("eta_seconds")?.toIntOrNull()?.takeIf { it >= 0 }, nav?.string("distance_meters")?.toIntOrNull()?.takeIf { it >= 0 },
         quote.integer("distance_meters"), quote.integer("duration_seconds"),
         driverId != null && data.flag("driver_has_photo"), data.string("co_rider_count")?.toIntOrNull()?.takeIf { driverId != null && it >= 0 },
-        readTripSocketConfig(data["realtime"] as? JsonObject))
+        readTripSocketConfig(data["realtime"] as? JsonObject), data.string("rider_rating")?.toIntOrNull()?.takeIf { it in 1..5 })
 }
 
 internal fun readIncident(json: JsonObject, user: String, ride: String): TripIncident {

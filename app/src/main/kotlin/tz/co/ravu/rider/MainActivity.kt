@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import tz.co.ravu.rider.identity.*
 import tz.co.ravu.rider.booking.BookingFlow
 import tz.co.ravu.rider.trip.*
+import tz.co.ravu.rider.account.*
 import tz.co.ravu.rider.designsystem.RavuTheme
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -95,12 +96,15 @@ class MainActivity : AppCompatActivity() {
                 IdentityPhase.Otp -> OtpContent(state, now, identity::verify, identity::resend, identity::editPhone)
                 IdentityPhase.Ready -> key(state.profile?.id) {
                     var activeTripId by rememberSaveable { mutableStateOf<String?>(null) }
-                    val openTrip: (String) -> Unit = { activeTripId = it }
+                    var historyReceipt by rememberSaveable { mutableStateOf(false) }
+                    var accountPage by rememberSaveable { mutableStateOf<Int?>(null) }
+                    val openTrip: (String) -> Unit = { historyReceipt = false; activeTripId = it; accountPage = null }
                     RavuTheme {
                         val id = activeTripId
-                        if (id != null) TripFlow(id, identity.bookingRepository, identity::restore) { activeTripId = null }
+                        if (id != null) TripFlow(id, identity.bookingRepository, identity::restore, historyReceipt) { activeTripId = null; historyReceipt = false }
+                        else if (accountPage != null) AccountFeature(requireNotNull(accountPage), identity.bookingRepository, requireNotNull(state.profile), identity::restore, openTrip) { accountPage = null }
                         else RiderApp(connection, model::refresh, bookingContent = { entry, close -> BookingFlow(entry, identity.bookingRepository, identity::restore, close, openTrip) },
-                            tripsContent = { ActiveTrips(identity.bookingRepository, identity::restore, openTrip) }) { editing, setEditing, open -> AccountPanel(state, identity, editing, setEditing, open) }
+                            tripsContent = { TripHistory(identity.bookingRepository, identity::restore) { historyReceipt = true; activeTripId = it } }, openFeature = { accountPage = it }) { editing, setEditing, open -> AccountPanel(state, identity, editing, setEditing, open) }
                     }
                 }
             }
