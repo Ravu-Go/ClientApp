@@ -27,3 +27,5 @@ The onboard mountain (14:1113), vehicle (14:526), ride sharing photo (14:1131), 
 - Active rides and open incidents are recoverable from Trips; messages, cancellation, sharing and support use authenticated endpoints.
 - Dynamic imagery remains the verified live route; the current server contract supplies driver identity and vehicle text, but no driver photo, actual co-rider count, or rider-facing driver coordinates. Display only supplied data.
 - Private channel disconnect recovery currently uses foreground polling. Reverb subscription and recipient-facing HTML share experience require separate integration verification.
+
+Milestone 4 private trip streams subscribe to the current bearer session user and ride epoch channels. Messages are invalidation signals; the app reloads authorized state. Foreground polling remains available on network failure. Driver avatars use the existing participant-only endpoint, and the server returns the assigned other passenger count.

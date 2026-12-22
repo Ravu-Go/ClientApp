@@ -267,4 +267,10 @@
     <string name="trip_track">Track my ride</string>
     <string name="trip_route_estimate">Estimated %1$d min · %2$.1f km</string>
     <string name="trip_arriving_at">ARRIVING AT</string>
+    <plurals name="trip_co_rider_count">
+        <item quantity="zero">No co-riders currently assigned</item>
+        <item quantity="one">Sharing with %d co-rider</item>
+        <item quantity="other">Sharing with %d co-riders</item>
+    </plurals>
+    <string name="trip_no_co_riders">No co-riders currently assigned</string>
 </resources>

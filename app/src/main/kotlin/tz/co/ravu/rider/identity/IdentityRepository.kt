@@ -132,6 +132,24 @@ class IdentityRepository(private val api: RiderApi, private val storage: Session
         authorized { api.vehicleFare(it.access, it.userId, area, product, pickup, destination, key, passengers) }
     suspend fun book(fare: VehicleFare, scheduled: Instant?) = authorized { api.book(it.access, it.userId, fare, scheduled) }
 
+    internal suspend fun socketIdentity(): tz.co.ravu.rider.trip.SocketIdentity = locked {
+        val session = current()
+        tz.co.ravu.rider.trip.SocketIdentity(session.userId, tz.co.ravu.rider.trip.checkedId(session.access.substringBefore('|')))
+    }
+    internal suspend fun socketAuth(identity: tz.co.ravu.rider.trip.SocketIdentity, socketId: String, channel: String): String = locked {
+        val session = current()
+        if (session.userId != identity.userId || session.access.substringBefore('|') != identity.tokenId) throw IdentityException(IdentityError.Invalid)
+        api.socketAuth(session.access, socketId, channel)
+    }
+    internal suspend fun driverPhoto(id: String): ByteArray? = locked {
+        val session = current()
+        try { api.photo(session.access, id) }
+        catch (e: IdentityException) {
+            if (e.reason == IdentityError.Unauthorized) { storage.clear(); throw IdentityException(IdentityError.SessionLost) }
+            if (e.reason in setOf(IdentityError.Forbidden, IdentityError.Unavailable, IdentityError.Network)) null else throw e
+        }
+    }
+
     internal suspend fun trips() = authorized { api.trips(it.access, it.userId) }
     internal suspend fun trip(id: String) = authorized { api.trip(it.access, it.userId, id) }
     internal suspend fun cancelTrip(trip: tz.co.ravu.rider.trip.ActiveTrip, reason: String, key: String) = authorized { api.cancelTrip(it.access, it.userId, trip, reason, key) }

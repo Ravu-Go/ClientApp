@@ -10,7 +10,8 @@ internal data class TripSummary(val id: String, val status: String, val destinat
 internal data class ActiveTrip(val id: String, val status: String, val version: Int, val epoch: Int, val driverId: String?,
     val driver: String?, val phone: String?, val plate: String?, val vehicle: String?, val product: String?,
     val pickup: PlacePoint, val destination: PlacePoint, val route: List<PlacePoint>, val pickupCode: String?,
-    val etaSeconds: Int?, val distanceMeters: Int?, val quoteDistance: Int, val quoteDuration: Int) {
+    val etaSeconds: Int?, val distanceMeters: Int?, val quoteDistance: Int, val quoteDuration: Int,
+    val driverHasPhoto: Boolean = false, val coRiderCount: Int? = null, val realtime: TripSocketConfig? = null) {
     val canContact get() = driverId != null && status in contactTripStatuses
     val canCancel get() = status in setOf("scheduled", "searching", "accepted", "arrived")
 }
@@ -50,7 +51,9 @@ internal fun readActiveTrip(data: JsonObject, user: String, id: String): ActiveT
         driver?.string("phone"), car?.string("vehicle_plate"), listOfNotNull(car?.string("vehicle_make"), car?.string("vehicle_model")).joinToString(" ").takeIf { it.isNotBlank() },
         (quote["product_rules"] as? JsonObject)?.string("code"), point("pickup"), point("destination"), route, code,
         nav?.string("eta_seconds")?.toIntOrNull()?.takeIf { it >= 0 }, nav?.string("distance_meters")?.toIntOrNull()?.takeIf { it >= 0 },
-        quote.integer("distance_meters"), quote.integer("duration_seconds"))
+        quote.integer("distance_meters"), quote.integer("duration_seconds"),
+        driverId != null && data.flag("driver_has_photo"), data.string("co_rider_count")?.toIntOrNull()?.takeIf { driverId != null && it >= 0 },
+        readTripSocketConfig(data["realtime"] as? JsonObject))
 }
 
 internal fun readIncident(json: JsonObject, user: String, ride: String): TripIncident {

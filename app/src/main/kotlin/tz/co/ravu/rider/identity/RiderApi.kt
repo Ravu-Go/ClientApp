@@ -166,6 +166,12 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         send("POST", "me/photo", token, body)
     }
     suspend fun removePhoto(token: String) { send("DELETE", "me/photo", token) }
+    internal suspend fun socketAuth(token: String, socketId: String, channel: String): String {
+        if (!socketId.matches(Regex("[0-9]+\\.[0-9]+")) || !channel.startsWith("private-session.")) throw IdentityException(IdentityError.Invalid)
+        val body = buildJsonObject { put("socket_id", socketId); put("channel_name", channel) }.toString().toRequestBody(jsonMedia)
+        return send("POST", "broadcasting/auth", token, body).required("auth")
+    }
+
     internal suspend fun trips(token: String, user: String): List<TripSummary> {
         val active = activeTripStatuses.flatMap { status -> allPages("rides", token, mapOf("status" to status)) }
             .map { readSummary(it, user) }.filter { it.status in activeTripStatuses }.distinctBy { it.id }

@@ -267,4 +267,10 @@
     <string name="trip_track">Fuatilia safari yangu</string>
     <string name="trip_route_estimate">Makadirio dakika %1$d · km %2$.1f</string>
     <string name="trip_arriving_at">UNAWASILI</string>
+    <plurals name="trip_co_rider_count">
+        <item quantity="zero">Hakuna abiria wenzako waliopangwa</item>
+        <item quantity="one">Unashiriki na abiria %d</item>
+        <item quantity="other">Unashiriki na abiria %d</item>
+    </plurals>
+    <string name="trip_no_co_riders">Hakuna abiria wenzako waliopangwa</string>
 </resources>

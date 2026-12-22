@@ -21,6 +21,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.BitmapFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -88,6 +96,12 @@ internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> U
     var messages by remember(id) { mutableStateOf<List<TripMessage>>(emptyList()) }
     var share by remember(id) { mutableStateOf<TripShare?>(null) }
     var shareDialog by remember(id) { mutableStateOf(false) }
+    var driverPhoto by remember(id) { mutableStateOf<ImageBitmap?>(null) }
+    var photoCheckedAt by remember(id) { mutableLongStateOf(0L) }
+    var socketIdentity by remember(id) { mutableStateOf<SocketIdentity?>(null) }
+    var connected by remember(id) { mutableStateOf(false) }
+    val updates = remember(id) { Channel<Unit>(Channel.CONFLATED) }
+    val socket = remember { TripSocket() }
     var draft by remember(id) { mutableStateOf("") }
     var supportDraft by remember(id) { mutableStateOf("") }
     var supportSent by remember(id) { mutableStateOf(false) }
@@ -105,7 +119,7 @@ internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> U
     DisposableEffect(owner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                stale = true; messages = emptyList(); shareDialog = false
+                stale = true; messages = emptyList(); shareDialog = false; driverPhoto = null; photoCheckedAt = 0L
             }
         }
         owner.lifecycle.addObserver(observer)
@@ -118,10 +132,25 @@ internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> U
     suspend fun refresh() {
         val next = repo.trip(id)
         if (ride?.epoch != next.epoch || ride?.driverId != next.driverId || !next.canContact) {
-            messages = emptyList(); draft = ""; share = null; shareDialog = false; cancel = false; messageKey = newKey(); shareKey = newKey()
+            messages = emptyList(); draft = ""; share = null; shareDialog = false; cancel = false; driverPhoto = null; photoCheckedAt = 0L; messageKey = newKey(); shareKey = newKey()
             if (page == TripPage.Messages) page = TripPage.Ride
         }
         ride = next; stale = false; error = null
+        socketIdentity = if (next.realtime != null) repo.socketIdentity() else null
+        if (!next.driverHasPhoto || !next.canContact) { driverPhoto = null; photoCheckedAt = 0L }
+        else if (android.os.SystemClock.elapsedRealtime() - photoCheckedAt >= 30000 || photoCheckedAt == 0L) {
+            photoCheckedAt = android.os.SystemClock.elapsedRealtime()
+            val bytes = repo.driverPhoto(requireNotNull(next.driverId))
+            driverPhoto = bytes?.let {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(it, 0, it.size, bounds)
+                if (bounds.outWidth !in 1..12000 || bounds.outHeight !in 1..12000) null else {
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 256) sample *= 2
+                    BitmapFactory.decodeByteArray(it, 0, it.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                }
+            }
+        }
         try {
             val known = repo.incidents(id)
             incident = known.firstOrNull { it.status != "resolved" } ?: known.firstOrNull()
@@ -147,7 +176,26 @@ internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> U
                 catch (e: IdentityException) { stale = true; messages = emptyList(); fail(e) }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { stale = true; messages = emptyList(); error = IdentityError.Unavailable }
-                delay(8000)
+                withTimeoutOrNull(if (connected) 30000L else 8000L) { updates.receive() }
+            }
+        }
+    }
+    val socketConfig = ride?.realtime
+    val channels = ride?.let { socketIdentity?.channels(it) }.orEmpty()
+    LaunchedEffect(owner, socketConfig, channels) {
+        connected = false
+        val identity = socketIdentity
+        if (socketConfig == null || identity == null || channels.isEmpty()) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var retry = 1000L
+            while (true) {
+                try {
+                    socket.events(socketConfig.url, channels) { socketId, channel -> repo.socketAuth(identity, socketId, channel) }.collect { signal ->
+                        if (signal == SocketSignal.Connected) { connected = true; retry = 1000L }
+                        updates.trySend(Unit)
+                    }
+                } finally { connected = false; updates.trySend(Unit) }
+                delay(retry); retry = (retry * 2).coerceAtMost(30000L)
             }
         }
     }
@@ -168,7 +216,7 @@ internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> U
         TripPage.Ride -> RidePanel(current, stale, busy, error, incident != null, onBack = close,
             onSafety = { page = TripPage.Safety }, onSos = { page = TripPage.Sos }, onMessages = { page = TripPage.Messages },
             onCall = { current.phone?.takeIf { !stale && it.matches(Regex("[+0-9]{7,16}")) }?.let { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) } },
-            onShare = ::createShare, onCancel = { cancel = true }, onIncident = { page = TripPage.Incident }, onRefresh = { act { refresh() } })
+            onShare = ::createShare, onCancel = { cancel = true }, onIncident = { page = TripPage.Incident }, onRefresh = { act { refresh() } }, driverPhoto = driverPhoto)
         TripPage.Safety -> IdentityPage(R.string.trip_safety, ::back) {
             SafetyHero(R.string.trip_safety_title, R.string.trip_safety_subtitle, false)
             SafetyRow(R.string.trip_emergency, R.string.trip_emergency_body, true, !stale && current.canContact) { page = TripPage.Sos }
@@ -243,7 +291,7 @@ internal fun TripFlow(id: String, repo: IdentityRepository, sessionLost: () -> U
 @Composable
 internal fun RidePanel(ride: ActiveTrip, stale: Boolean, busy: Boolean, error: IdentityError?, hasIncident: Boolean,
     onBack: () -> Unit, onSafety: () -> Unit, onSos: () -> Unit, onMessages: () -> Unit, onCall: () -> Unit, onShare: () -> Unit,
-    onCancel: () -> Unit, onIncident: () -> Unit, onRefresh: () -> Unit, liveMap: Boolean = true) {
+    onCancel: () -> Unit, onIncident: () -> Unit, onRefresh: () -> Unit, liveMap: Boolean = true, driverPhoto: ImageBitmap? = null) {
     val underway = ride.status == "in_progress"
     val active = ride.canContact && !stale
     val assigned = active && ride.driver != null
@@ -277,13 +325,16 @@ internal fun RidePanel(ride: ActiveTrip, stale: Boolean, busy: Boolean, error: I
                 if (underway && ride.product == "share") Surface(color = C.Surface, shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(I.Person, null, tint = C.Blue)
-                        Text(stringResource(R.string.trip_share_rules), style = T.Supporting, color = C.Ink)
+                        Text(if (!stale && ride.coRiderCount == 0) stringResource(R.string.trip_no_co_riders) else if (!stale && ride.coRiderCount != null) androidx.compose.ui.res.pluralStringResource(R.plurals.trip_co_rider_count, ride.coRiderCount, ride.coRiderCount) else stringResource(R.string.trip_share_rules), style = T.Supporting, color = C.Ink)
                     }
                 }
                 if (assigned) {
                     if (!underway) HorizontalDivider(color = C.Line)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(56.dp).background(C.Pale, CircleShape), contentAlignment = Alignment.Center) { Icon(I.Person, null, tint = C.Blue) }
+                        Box(Modifier.size(56.dp).background(C.Pale, CircleShape), contentAlignment = Alignment.Center) {
+                            if (driverPhoto != null && ride.driverHasPhoto && !stale) Image(driverPhoto, contentDescription = null, modifier = Modifier.matchParentSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                            else Icon(I.Person, null, tint = C.Blue)
+                        }
                         Column(Modifier.weight(1f).then(if (underway) Modifier.clickable(onClickLabel = stringResource(R.string.trip_messages), onClick = onMessages) else Modifier)) {
                             Text(ride.driver!!, style = T.Emphasis, color = C.Ink)
                             Text(if (underway) listOfNotNull(ride.plate, ride.vehicle).joinToString(" · ") else ride.vehicle.orEmpty(), style = T.Supporting, color = C.Muted)
