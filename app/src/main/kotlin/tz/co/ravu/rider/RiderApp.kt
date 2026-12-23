@@ -65,7 +65,7 @@ fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: Stri
         var bookingEntry by rememberSaveable { mutableStateOf<Int?>(null) }
         val open: (Int) -> Unit = { feature ->
             if (bookingContent != null && feature in setOf(R.string.search, R.string.pickup, R.string.schedule, R.string.home_place, R.string.work, R.string.see_all, R.string.profile_saved_locations)) bookingEntry = feature
-            else if (openFeature != null && feature in setOf(R.string.notifications, R.string.profile_support, R.string.m5_close_account)) openFeature(feature)
+            else if (openFeature != null && feature in setOf(R.string.notifications, R.string.profile_support, R.string.m5_close_account, R.string.market, R.string.services, R.string.m6_referrals)) openFeature(feature)
             else notice = feature
         }
         if (bookingEntry != null && bookingContent != null) {

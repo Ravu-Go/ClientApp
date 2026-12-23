@@ -199,6 +199,10 @@ private fun statusText(status: String) = when(status) {
 }
 
 @Composable internal fun AccountFeature(feature:Int,repo:IdentityRepository,profile:RiderProfile,sessionLost:()->Unit,openTrip:(String)->Unit,close:()->Unit){
+    if(feature in setOf(R.string.market,R.string.services,R.string.m6_referrals)) {
+        tz.co.ravu.rider.ecosystem.EcosystemFeature(feature,repo,profile,sessionLost,close)
+        return
+    }
     when(feature){
         R.string.notifications->NotificationsFlow(repo,profile.locale,sessionLost,openTrip,close)
         R.string.profile_support->SupportFlow(repo,sessionLost,profile.email,null,close)

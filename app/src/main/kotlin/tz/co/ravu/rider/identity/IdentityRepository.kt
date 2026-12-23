@@ -150,6 +150,19 @@ class IdentityRepository(private val api: RiderApi, private val storage: Session
         }
     }
 
+    internal suspend fun partners(search:String)=authorized { api.partners(it.access,search) }
+    internal suspend fun offers(locale:String)=authorized { api.offers(it.access,locale) }
+    internal suspend fun redemptions()=authorized { api.redemptions(it.access,it.userId) }
+    internal suspend fun memberPass(offer:String,key:String)=authorized { api.memberPass(it.access,it.userId,offer,key) }
+    internal suspend fun serviceCategories()=authorized { api.serviceCategories(it.access) }
+    internal suspend fun providers(category:String)=authorized { api.providers(it.access,category) }
+    internal suspend fun serviceRequests()=authorized { api.serviceRequests(it.access,it.userId) }
+    internal suspend fun serviceRequest(id:String)=authorized { api.serviceRequest(it.access,it.userId,id) }
+    internal suspend fun requestService(provider:String,description:String,location:String,key:String)=authorized { api.requestService(it.access,it.userId,provider,description,location,key) }
+    internal suspend fun decideService(request:tz.co.ravu.rider.ecosystem.ServiceRequest,action:String,key:String)=authorized { api.decideService(it.access,it.userId,request,action,key) }
+    internal suspend fun referrals()=authorized { api.referrals(it.access) }
+    internal suspend fun attributeReferral(code:String,key:String)=authorized { api.attributeReferral(it.access,code,key) }
+
     internal suspend fun receipt(id: String) = authorized { api.receipt(it.access, id) }
     internal suspend fun rateRide(id: String, rating: Int, note: String) = authorized { api.rateRide(it.access, it.userId, id, rating, note) }
     internal suspend fun history() = authorized { api.history(it.access, it.userId) }

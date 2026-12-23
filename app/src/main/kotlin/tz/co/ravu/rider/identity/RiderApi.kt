@@ -12,6 +12,7 @@ import java.time.Instant
 import tz.co.ravu.rider.booking.*
 import tz.co.ravu.rider.trip.*
 import tz.co.ravu.rider.account.*
+import tz.co.ravu.rider.ecosystem.*
 import java.util.concurrent.TimeUnit
 
 /** Only constructed from EndpointPolicy in the running app. Tests use a local MockWebServer. */
@@ -171,6 +172,32 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         if (!socketId.matches(Regex("[0-9]+\\.[0-9]+")) || !channel.startsWith("private-session.")) throw IdentityException(IdentityError.Invalid)
         val body = buildJsonObject { put("socket_id", socketId); put("channel_name", channel) }.toString().toRequestBody(jsonMedia)
         return send("POST", "broadcasting/auth", token, body).required("auth")
+    }
+
+    internal suspend fun partners(token:String,search:String) = allPages("partners",token,if(search.isBlank())emptyMap() else mapOf("search" to search)).map(::readPartner)
+    internal suspend fun offers(token:String,locale:String) = allPages("offers",token).map { readOffer(it,locale) }
+    internal suspend fun redemptions(token:String,user:String)=allPages("redemptions",token).map { readRedemption(it,user) }
+    internal suspend fun memberPass(token:String,user:String,offer:String,key:String):MemberPass {
+        val result=try { send("POST","offers/${checkedId(offer)}/passes",token,key=key).child("data") }
+        catch(e:IdentityException) { if(e.reason==IdentityError.Forbidden) throw IdentityException(IdentityError.Invalid); throw e }
+        return readPass(result,user,offer)
+    }
+    internal suspend fun serviceCategories(token:String):List<String> =
+        (send("GET","service-categories",token)["data"] as? JsonArray ?: throw IdentityException(IdentityError.BadResponse)).map { it.jsonPrimitive.content }
+    internal suspend fun providers(token:String,category:String) = allPages("service-providers",token,mapOf("category" to category)).map(::readProvider)
+    internal suspend fun serviceRequests(token:String,user:String)=allPages("service-requests",token).map { readRequest(it,user) }
+    internal suspend fun serviceRequest(token:String,user:String,id:String)=readRequest(send("GET","service-requests/${checkedId(id)}",token).child("data").child("request"),user)
+    internal suspend fun requestService(token:String,user:String,provider:String,description:String,location:String,key:String):ServiceRequest {
+        val data=buildJsonObject { put("service_provider_id",checkedId(provider).toLong());put("description",description);put("location",location);put("share_contact_consent",true) }
+        return readRequest(send("POST","service-requests",token,data.toString().toRequestBody(jsonMedia),key=key).child("data"),user)
+    }
+    internal suspend fun decideService(token:String,user:String,request:ServiceRequest,action:String,key:String):ServiceRequest {
+        val data=buildJsonObject { put("action",action);put("version",request.version);if(action=="accept")put("accepted_terms",true) }
+        return readRequest(send("POST","service-requests/${checkedId(request.id)}/decision",token,data.toString().toRequestBody(jsonMedia),key=key).child("data"),user)
+    }
+    internal suspend fun referrals(token:String)=readReferrals(send("GET","referrals",token).child("data"))
+    internal suspend fun attributeReferral(token:String,code:String,key:String) {
+        send("POST","referrals/attribution",token,buildJsonObject { put("code",code) }.toString().toRequestBody(jsonMedia),key=key).child("data")
     }
 
     internal suspend fun receipt(token: String, id: String) = readReceipt(send("GET", "rides/${checkedId(id)}/receipt", token).child("data"), id)

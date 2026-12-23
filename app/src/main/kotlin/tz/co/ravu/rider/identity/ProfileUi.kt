@@ -106,7 +106,7 @@ internal fun AccountPanel(state: IdentityState, model: IdentityViewModel, editin
             when (item) {
                 R.string.profile_edit -> setEditing(true)
                 R.string.profile_settings -> preferences = true
-                R.string.profile_saved_locations, R.string.notifications, R.string.profile_support -> open(item)
+                R.string.profile_saved_locations, R.string.notifications, R.string.profile_support, R.string.m6_referrals -> open(item)
                 else -> unavailable = item
             }
         }
@@ -155,6 +155,13 @@ internal fun AccountOverview(profile: RiderProfile, photo: ByteArray?, edit: () 
             Text(stringResource(R.string.profile_membership), color = C.Sky, style = T.Tag.copy(fontSize = 10.sp, lineHeight = 12.sp))
             Text(stringResource(R.string.profile_membership_title), color = C.White, style = T.Emphasis.copy(fontSize = 19.sp, lineHeight = 24.sp))
             Text(stringResource(R.string.profile_membership_body), color = C.White, style = T.Supporting.copy(fontSize = 12.sp, lineHeight = 16.sp))
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    BrandCard(Modifier.fillMaxWidth().heightIn(min=108.dp).clickable { open(R.string.m6_referrals) }) {
+        Column(Modifier.padding(19.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.m6_referrals),color=C.White,style=T.Title)
+            Text(stringResource(R.string.m6_invite),color=C.White,style=T.Supporting)
         }
     }
     Spacer(Modifier.height(6.dp))
