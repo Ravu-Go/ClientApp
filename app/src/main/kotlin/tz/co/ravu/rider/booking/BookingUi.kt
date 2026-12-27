@@ -3,6 +3,11 @@ package tz.co.ravu.rider.booking
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.location.Geocoder
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -324,6 +329,24 @@ private fun PointPicker(saved: List<SavedPlace>, select: (PlacePoint) -> Unit, c
     var searching by remember { mutableStateOf(false) }
     var attempted by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<PlacePoint>>(emptyList()) }
+    var locationError by remember { mutableStateOf(false) }
+    var locationCandidate by remember { mutableStateOf<PlacePoint?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    fun locate() {
+        if(locating)return
+        locating=true;locationError=false;locationCandidate=null
+        scope.launch {
+            try {
+                val fresh=foregroundLocation(context)
+                locationCandidate=fresh
+                locationError=fresh==null
+            } finally { locating=false }
+        }
+    }
+    val locationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if(granted[Manifest.permission.ACCESS_COARSE_LOCATION]==true || granted[Manifest.permission.ACCESS_FINE_LOCATION]==true) locate()
+        else locationError=true
+    }
     val point = runCatching { PlacePoint(query.trim(), lat.toDouble(), lon.toDouble()) }.getOrNull()
     AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.booking_choose_location)) },
         text = {
@@ -350,7 +373,17 @@ private fun PointPicker(saved: List<SavedPlace>, select: (PlacePoint) -> Unit, c
                     if (attempted && results.isEmpty()) Text(stringResource(R.string.booking_no_results), style = T.Supporting.copy(fontSize = 13.sp), color = C.Muted)
                     results.forEach { result -> PlaceRow(stringResource(R.string.booking_address), result.address, true) { select(result) } }
                 }
-                LiveRideMap(saved.firstOrNull()?.point, null, emptyList(), onPick = { select(it) })
+                OutlinedButton(onClick={
+                    val granted=listOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION).any{ContextCompat.checkSelfPermission(context,it)==PackageManager.PERMISSION_GRANTED}
+                    if(granted)locate() else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
+                },enabled=!locating&&!searching,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.m7_current_location))}
+                if(locating)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(locationError)Text(stringResource(R.string.m7_location_unavailable),style=T.Supporting,color=C.Muted)
+                locationCandidate?.let{candidate->
+                    Text(stringResource(R.string.m7_confirm_location),style=T.Supporting,color=C.Muted)
+                    PlaceRow(stringResource(R.string.m7_current_location),candidate.address,true){select(candidate)}
+                }
+                LiveRideMap(locationCandidate?:saved.firstOrNull()?.point, null, emptyList(), onPick = { select(it) })
                 TextButton(onClick = { manual = !manual }, enabled = !searching) { Text(stringResource(if (manual) R.string.booking_search_address else R.string.booking_enter_coordinates)) }
                 saved.forEach { place -> PlaceRow(place.label, place.point.address, !searching) { select(place.point) } }
             }

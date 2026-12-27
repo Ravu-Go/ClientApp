@@ -404,4 +404,21 @@
     <string name="m6_attributed">Msimbo wa mwaliko umetumika.</string>
     <string name="m6_redemptions">Historia ya ukombozi</string>
     <string name="m6_no_redemptions">Hakuna rekodi za ukombozi bado.</string>
+    <string name="m7_market_title">Soko la Ravu</string>
+    <string name="m7_market_banner">OFA ZA RAVU ZA KILA SIKU</string>
+    <string name="m7_market_offline">Huna muunganisho</string>
+    <string name="m7_restaurants">Migahawa</string>
+    <string name="m7_stores">Maduka</string>
+    <string name="m7_pharmacies">Maduka ya dawa</string>
+    <string name="m7_category_image">Picha ya aina ya huduma</string>
+    <string name="m7_view_offer">Angalia ofa</string>
+    <string name="m7_view_partner">Angalia mshirika</string>
+    <string name="m7_market_footer">Thibitisha ofa dukani kabla ya kulipa.</string>
+    <string name="m7_contact_partner">Wasiliana na mshirika</string>
+    <string name="m7_referral_step1">Mtumie rafiki msimbo wako wa mwaliko.</string>
+    <string name="m7_referral_step2">Rafiki anajiunga Ravu kwa kutumia msimbo wako.</string>
+    <string name="m7_referral_step3">Masharti yatimizwe na kuthibitishwa.</string>
+    <string name="m7_current_location">Tumia mahali ulipo sasa</string>
+    <string name="m7_location_unavailable">Mahali ulipo sasa hakupatikani. Weka anwani au chagua mahali kwenye ramani.</string>
+    <string name="m7_confirm_location">Kagua mahali hapa kabla ya kuthibitisha kupanda.</string>
 </resources>

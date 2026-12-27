@@ -1,5 +1,6 @@
 package tz.co.ravu.rider.identity
 
+import tz.co.ravu.rider.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
@@ -25,7 +26,7 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         val url = base?.newBuilder()?.apply { path.split('/').forEach { addPathSegment(it) }; query.forEach { (name, value) -> addQueryParameter(name, value) } }?.build()
             ?: throw IdentityException(IdentityError.Unconfigured)
         return Request.Builder().url(url).header("Accept", "application/json")
-            .header("User-Agent", "RavuRider/0.3.0").apply {
+            .header("User-Agent", "RavuRider/${BuildConfig.VERSION_NAME}").apply {
                 token?.let { header("Authorization", "Bearer $it") }
                 key?.let { header("Idempotency-Key", it) }
             }.method(method, body).build()

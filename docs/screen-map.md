@@ -5,16 +5,19 @@ Design source: Ravu Client Share Ride App in the authorized Figma workspace. The
 | Screen | Design node(s) | Milestone | Status |
 | --- | --- | --- | --- |
 | Home English/Swahili | 525:2, 525:7, 525:117 | 1 | Ride-first layout, original passenger card artwork and offline recovery |
-| My Trips | 14:697 | 5 | Figma heading and past/upcoming shell; server history pending |
+| My Trips | 14:697 | 5 | Server-owned history, past/upcoming and receipts |
 | Wallet | 14:190 | 6 | Figma wallet shell, cash default; unavailable balances and transfers |
 | Account | 14:272, 71:437, 71:603 | 2 | Account menu, separate profile editor and persisted save confirmation; additional preferences and contact verification |
 | Welcome / sign-in / OTP | 14:506, 14:1107, 14:1155, 14:10, 71:2, 71:221 | 2 | Three original onboarding layouts and artwork, Figma-styled phone sign-in, registration extension and six-digit OTP states |
-| Destination / ride choice / confirmation / schedule | 14:53, 14:904, 14:637, 14:364 | 3 | Native journey planning, configured product limits and server vehicle tariff review; interactive map and product-bound booking pending |
-| Driver arriving / live trip / safety | 14:767, 14:836, 14:416 | 4 | Planned |
-| Completion | 14:134 | 5 | Planned |
-| Market, Services, referrals | 314:12228, 525:2 | 6 | Planned |
+| Destination / ride choice / confirmation / schedule | 14:53, 14:904, 14:637, 14:364 | 3 | Native journey planning, live route map, configured product rules and acknowledged booking |
+| Driver arriving / live trip / safety | 14:767, 14:836, 14:416 | 4 | Server lifecycle, private updates, polling fallback and SOS |
+| Completion / receipt | 14:134, 71:324 | 5 | Server cash settlement, rating and PDF |
+| Notifications and support | 71:375, 71:533, 71:575 | 5 | Read state, preferences, case acknowledgement and replies |
+| Marketplace / pass / offline | 314:11901 | 6–7 | Original isolated category images, live directory, pass and redemptions |
+| Services / requests | 309:11498 | 6–7 | Original illustrations, confirmed-contact consent, quote review |
+| Refer & Earn / Account entry | 325:2 | 6–7 | Native sharing, code attribution, server reward status |
 
-Ride-first Home is provisionally adopted. Earlier marketplace-first navigation and Services-first Home remain alternatives pending owner sign-off. Native status and navigation bars are platform-owned. Location is unknown until location permission and place selection land. The brand pattern uses the exported passenger graphic, while launcher artwork remains pending. Local native snapshots in English, Kiswahili and at 200% font size were rendered and inspected against the Home layout. At large font sizes, navigation uses two columns and Explore cards stack. Owner visual sign-off and physical-device acceptance remain pending.
+Ride-first Home is provisionally adopted. Earlier marketplace-first navigation and Services-first Home remain alternatives pending owner sign-off. Native status and navigation bars are platform-owned. Location is unknown until the rider explicitly obtains or selects a point. The brand pattern uses the exported passenger graphic, while launcher uses the existing white Ravu brand artwork against navy. Local native snapshots in English, Kiswahili and at 200% font size were rendered and inspected against the Home layout. At large font sizes, navigation uses two columns and Explore cards stack. Owner visual sign-off and physical-device acceptance remain pending.
 
 ## Original artwork and live-state differences
 
@@ -25,7 +28,11 @@ The onboard mountain (14:1113), vehicle (14:526), ride sharing photo (14:1131), 
 - `14:767` driver arriving and `14:836` live trip: `trip/RidePanel`, server-authoritative driver, pickup code, ETA, route and participant controls.
 - `14:416` safety, `14:1018` SOS confirmation and `14:981` SOS demo: `trip/TripFlow` safety/SOS/incident pages. Prototype completion/call buttons are replaced with actual server receipt and responder states.
 - Active rides and open incidents are recoverable from Trips; messages, cancellation, sharing and support use authenticated endpoints.
-- Dynamic imagery remains the verified live route; the current server contract supplies driver identity and vehicle text, but no driver photo, actual co-rider count, or rider-facing driver coordinates. Display only supplied data.
-- Private channel disconnect recovery currently uses foreground polling. Reverb subscription and recipient-facing HTML share experience require separate integration verification.
+- Dynamic imagery uses live server route, current assigned driver photo and other passenger count when supplied.
+- Private channel updates use Reverb with foreground polling recovery; recipient links include an expiring browser-readable tracking page.
 
 Milestone 4 private trip streams subscribe to the current bearer session user and ride epoch channels. Messages are invalidation signals; the app reloads authorized state. Foreground polling remains available on network failure. Driver avatars use the existing participant-only endpoint, and the server returns the assigned other passenger count.
+
+## Milestone 7 artwork and responsive QA
+
+Marketplace board [314:11901](https://www.figma.com/design/vZnjOHaDOOTbkfZ4XmPYrD/Ravu-Client-Share-Ride-App?node-id=314-11901) was manually inspected. Four isolated photo layers were copied from Figma (restaurant discovery 312 × 128, restaurant detail 345 × 172, store 312 × 128 and pharmacy 312 × 128), saved at 2×, placed on their matching category and detail surfaces, and identified as category illustrations. The sample business names, ratings, opening hours and distances are omitted; only server-provided listings and current terms appear. Service illustration vectors originate in the authorized Figma source. Native layout comparison includes compact and large-text cases, platform insets and buttons that grow with content. Actual device comparison is still required.

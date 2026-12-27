@@ -404,4 +404,21 @@
     <string name="m6_attributed">Invite code applied.</string>
     <string name="m6_redemptions">Redemption history</string>
     <string name="m6_no_redemptions">No redemption records yet.</string>
+    <string name="m7_market_title">Ravu marketplace</string>
+    <string name="m7_market_banner">EVERYDAY RAVU OFFERS</string>
+    <string name="m7_market_offline">You’re offline</string>
+    <string name="m7_restaurants">Restaurants</string>
+    <string name="m7_stores">Stores</string>
+    <string name="m7_pharmacies">Pharmacies</string>
+    <string name="m7_category_image">Category illustration</string>
+    <string name="m7_view_offer">View offer</string>
+    <string name="m7_view_partner">View partner</string>
+    <string name="m7_market_footer">Confirm the offer at the shop before paying.</string>
+    <string name="m7_contact_partner">Contact partner</string>
+    <string name="m7_referral_step1">Share your invite code with a friend.</string>
+    <string name="m7_referral_step2">They join Ravu using your invite code.</string>
+    <string name="m7_referral_step3">Qualifying steps must be confirmed.</string>
+    <string name="m7_current_location">Use current location</string>
+    <string name="m7_location_unavailable">Current location unavailable. Enter an address or choose a point on the map.</string>
+    <string name="m7_confirm_location">Check this location before confirming pickup.</string>
 </resources>
