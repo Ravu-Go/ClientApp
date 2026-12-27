@@ -421,4 +421,6 @@
     <string name="m7_current_location">Tumia mahali ulipo sasa</string>
     <string name="m7_location_unavailable">Mahali ulipo sasa hakupatikani. Weka anwani au chagua mahali kwenye ramani.</string>
     <string name="m7_confirm_location">Kagua mahali hapa kabla ya kuthibitisha kupanda.</string>
+    <string name="home_pickup_short">Mahali pa kupandia</string>
+    <string name="home_schedule_short">Panga safari</string>
 </resources>

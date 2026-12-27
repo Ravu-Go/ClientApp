@@ -5,6 +5,7 @@ import android.graphics.pdf.PdfDocument
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import tz.co.ravu.rider.MotionSurface
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -78,7 +79,7 @@ private fun statusText(status: String) = when(status) {
     if (trips != null && visible.isEmpty()) Text(stringResource(R.string.m5_no_trips), style = T.Supporting, color = C.Muted)
     visible.groupBy { dateToday(it.time) }.forEach { (today, rows) ->
         Text(stringResource(if (today) R.string.m5_today else R.string.m5_earlier), style = T.Tag, color = C.Muted, modifier = Modifier.padding(top = 12.dp))
-        rows.forEach { ride -> Surface(onClick = { openTrip(ride.id) }, color = C.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, C.Line)) {
+        rows.forEach { ride -> MotionSurface(onClick = { openTrip(ride.id) }, color = C.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, C.Line)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Image(painterResource(R.drawable.ravu_vehicle), null, modifier = Modifier.size(80.dp, 44.dp), contentScale = ContentScale.Fit)
@@ -233,7 +234,7 @@ private fun statusText(status: String) = when(status) {
     if(notices.isEmpty())Text(stringResource(R.string.m5_no_notices),style=T.Supporting,color=C.Muted)
     notices.groupBy{dateToday(it.createdAt)}.forEach{(today,rows)->
         Text(stringResource(if(today)R.string.m5_today else R.string.m5_earlier),style=T.Tag,color=C.Muted,modifier=Modifier.padding(top=16.dp,bottom=12.dp))
-        rows.forEach{n->Surface(onClick={open(n)},color=if(n.read)C.White else C.Pale,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(bottom=10.dp)){
+        rows.forEach{n->MotionSurface(onClick={open(n)},color=if(n.read)C.White else C.Pale,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(bottom=10.dp)){
             Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)){
                 Box(Modifier.size(40.dp).background(C.White,CircleShape),contentAlignment=Alignment.Center){Icon(if(n.type=="receipts")I.Document else if(n.type=="offers")I.Gift else I.Shield,null,tint=C.Blue)}
                 Column(Modifier.weight(1f)){Text(n.title,style=T.Emphasis,color=C.Ink);Text(n.body,style=T.Supporting,color=C.Muted,modifier=Modifier.padding(vertical=4.dp));Text(formatDate(n.createdAt,locale),style=T.Tag,color=C.Muted)}

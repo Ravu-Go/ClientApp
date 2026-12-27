@@ -421,4 +421,6 @@
     <string name="m7_current_location">Use current location</string>
     <string name="m7_location_unavailable">Current location unavailable. Enter an address or choose a point on the map.</string>
     <string name="m7_confirm_location">Check this location before confirming pickup.</string>
+    <string name="home_pickup_short">Pickup location</string>
+    <string name="home_schedule_short">Schedule ride</string>
 </resources>

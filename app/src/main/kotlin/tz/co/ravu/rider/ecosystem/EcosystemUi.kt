@@ -2,6 +2,7 @@ package tz.co.ravu.rider.ecosystem
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import tz.co.ravu.rider.MotionSurface
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -281,7 +282,7 @@ private fun photoForCategory(category:String,detail:Boolean=false):Int?=when(cat
 private val categoryLabels=mapOf("building_consultation" to R.string.m6_building,"towing_recovery" to R.string.m6_towing,"salon" to R.string.m6_salon,"electrical" to R.string.m6_electric,"plumbing" to R.string.m6_plumbing,"babysitting" to R.string.m6_care)
 private val categoryArt=mapOf("building_consultation" to R.drawable.m6_building,"towing_recovery" to R.drawable.m6_towing,"salon" to R.drawable.m6_salon,"electrical" to R.drawable.m6_electric,"plumbing" to R.drawable.m6_plumbing,"babysitting" to R.drawable.m6_care)
 @Composable internal fun CategoryTile(code:String,modifier:Modifier=Modifier,click:()->Unit){
-    Surface(onClick=click,color=C.Surface,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,C.Line),modifier=modifier.heightIn(min=125.dp)){
+    MotionSurface(onClick=click,color=C.Surface,shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,C.Line),modifier=modifier.heightIn(min=125.dp)){
         Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
             Text(stringResource(categoryLabels.getValue(code)),style=T.Emphasis,color=C.Ink,modifier=Modifier.weight(1f))
             Image(painterResource(categoryArt.getValue(code)),null,Modifier.size(80.dp))
@@ -290,7 +291,7 @@ private val categoryArt=mapOf("building_consultation" to R.drawable.m6_building,
     }
 }
 @Composable internal fun CompactCategory(code:String,modifier:Modifier=Modifier,click:()->Unit){
-    Surface(onClick=click,color=C.Surface,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,C.Line),modifier=modifier.fillMaxWidth()){
+    MotionSurface(onClick=click,color=C.Surface,shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,C.Line),modifier=modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceBetween){
             Image(painterResource(categoryArt.getValue(code)),null,Modifier.weight(1f).sizeIn(maxWidth=100.dp,maxHeight=100.dp))
             Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(categoryLabels.getValue(code)),style=T.Emphasis,color=C.Ink,modifier=Modifier.weight(1f));Icon(I.Chevron,null,tint=C.Blue)}

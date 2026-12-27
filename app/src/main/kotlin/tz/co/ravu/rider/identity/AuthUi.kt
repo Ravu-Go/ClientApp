@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import tz.co.ravu.rider.riderPageMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,7 +78,7 @@ internal fun IdentityPage(@StringRes header: Int, back: (() -> Unit)? = null, bo
         Surface(color = C.White, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(top = 16.dp)) {
                 FigmaHeader(header, back)
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                Column(Modifier.fillMaxWidth().weight(1f).riderPageMotion(header).verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 12.dp)) { body() }
             }
         }

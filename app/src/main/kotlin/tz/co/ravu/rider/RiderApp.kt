@@ -3,6 +3,8 @@ package tz.co.ravu.rider
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -65,7 +67,7 @@ fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: Stri
         var bookingEntry by rememberSaveable { mutableStateOf<Int?>(null) }
         val open: (Int) -> Unit = { feature ->
             if (bookingContent != null && feature in setOf(R.string.search, R.string.pickup, R.string.schedule, R.string.home_place, R.string.work, R.string.see_all, R.string.profile_saved_locations)) bookingEntry = feature
-            else if (openFeature != null && feature in setOf(R.string.notifications, R.string.profile_support, R.string.m5_close_account, R.string.market, R.string.services, R.string.m6_referrals)) openFeature(feature)
+            else if (openFeature != null && feature in setOf(R.string.notifications, R.string.profile_support, R.string.m5_close_account, R.string.market, R.string.services, R.string.m6_referrals, R.string.refer)) openFeature(if (feature == R.string.refer) R.string.m6_referrals else feature)
             else notice = feature
         }
         if (bookingEntry != null && bookingContent != null) {
@@ -75,9 +77,9 @@ fun RiderApp(connection: ConnectionStatus, onRetry: () -> Unit, initialTab: Stri
         Surface(color = C.White, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(top = 16.dp)) {
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    Modifier.weight(1f).fillMaxWidth().riderPageMotion(tab).verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (tab == RiderTab.Home) Header { open(R.string.notifications) }
                     when (tab) {
@@ -131,13 +133,21 @@ private fun Header(onNotifications: () -> Unit) {
 
 @Composable
 private fun Home(connection: ConnectionStatus, onRetry: () -> Unit, open: (Int) -> Unit, signedIn: Boolean) {
-    ActionRow(R.string.pickup, RiderIcons.Pin, open, outlined = true)
     if (connection == ConnectionStatus.Unavailable || connection == ConnectionStatus.NotConfigured) {
+        ActionRow(R.string.pickup, RiderIcons.Pin, open, outlined = true)
         OfflineHome(connection, onRetry, open)
         return
     }
     DestinationCard { open(R.string.search) }
-    ActionRow(R.string.schedule, RavuIcons.Clock, open)
+    if (LocalConfiguration.current.fontScale >= 1.5f) {
+        ActionRow(R.string.pickup, RiderIcons.Pin, open, outlined = true)
+        ActionRow(R.string.schedule, RavuIcons.Clock, open)
+    } else {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionRow(R.string.pickup, RiderIcons.Pin, open, outlined = true, modifier = Modifier.weight(1f).fillMaxHeight(), label = R.string.home_pickup_short)
+            ActionRow(R.string.schedule, RavuIcons.Clock, open, modifier = Modifier.weight(1f).fillMaxHeight(), label = R.string.home_schedule_short)
+        }
+    }
     Section(R.string.saved)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (label in listOf(R.string.home_place, R.string.work, R.string.see_all)) {
@@ -170,7 +180,7 @@ private fun DestinationCard(onSearch: () -> Unit) {
                 Text(stringResource(R.string.title), style = T.CardTitle, color = C.White, modifier = Modifier.semantics { heading() })
                 Text(stringResource(R.string.subtitle), style = T.Supporting.copy(fontSize = 14.sp, lineHeight = 18.sp), color = C.White)
                 Spacer(Modifier.height(4.dp))
-                Surface(onClick = onSearch, shape = RoundedCornerShape(14.dp), color = C.White, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                MotionSurface(onClick = onSearch, shape = RoundedCornerShape(18.dp), color = C.White, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(RiderIcons.Pin, null, tint = C.Blue, modifier = Modifier.size(22.dp))
                         Text(stringResource(R.string.search), color = C.Ink, style = T.Label)
@@ -182,7 +192,7 @@ private fun DestinationCard(onSearch: () -> Unit) {
 
 @Composable
 internal fun BrandCard(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Surface(modifier = modifier, color = C.Navy, shape = RoundedCornerShape(16.dp)) {
+    Surface(modifier = modifier, color = C.Navy, shape = RoundedCornerShape(24.dp)) {
         Box(Modifier.fillMaxWidth()) {
             Image(painterResource(R.drawable.ravu_card_pattern), null, modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.FillBounds)
@@ -197,13 +207,13 @@ private fun Section(@StringRes title: Int) {
 }
 @Composable
 private fun ActionRow(@StringRes title: Int, icon: ImageVector, open: (Int) -> Unit,
-                      outlined: Boolean = false, arrow: Boolean = false) {
-    Surface(onClick = { open(title) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                      outlined: Boolean = false, arrow: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), @StringRes label: Int = title) {
+    MotionSurface(onClick = { open(title) }, modifier = modifier.heightIn(min = 56.dp),
         color = if (outlined) C.White else C.Surface, shape = RoundedCornerShape(14.dp),
         border = if (outlined) BorderStroke(1.dp, C.Line) else null) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icon, null, tint = C.Blue, modifier = Modifier.size(22.dp))
-            Text(stringResource(title), style = T.Label, color = C.Ink, modifier = Modifier.weight(1f))
+            Text(stringResource(label), style = T.Label, color = C.Ink, modifier = Modifier.weight(1f))
             if (arrow) Icon(RavuIcons.ArrowRight, null, tint = C.Navy, modifier = Modifier.size(20.dp))
         }
     }
@@ -211,8 +221,8 @@ private fun ActionRow(@StringRes title: Int, icon: ImageVector, open: (Int) -> U
 @Composable
 private fun ExploreCard(@StringRes title: Int, @StringRes description: Int, icon: ImageVector,
                         modifier: Modifier, open: (Int) -> Unit) {
-    Surface(onClick = { open(title) }, modifier = modifier.heightIn(min = 112.dp),
-        shape = RoundedCornerShape(16.dp), color = C.White, border = BorderStroke(1.dp, C.Line)) {
+    MotionSurface(onClick = { open(title) }, modifier = modifier.heightIn(min = 112.dp),
+        shape = RoundedCornerShape(22.dp), color = C.White, border = BorderStroke(1.dp, C.Line)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(36.dp).background(C.Pale, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
@@ -327,6 +337,10 @@ private fun BottomTabs(active: RiderTab, change: (RiderTab) -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     row.forEach { tab ->
                         val selected = active == tab
+                        val selectionColor by animateColorAsState(
+                            if (selected) C.Pale else C.White, spring(stiffness = 600f), label = "tab selection")
+                        val iconColor by animateColorAsState(
+                            if (selected) C.Navy else C.Muted, spring(stiffness = 600f), label = "tab tint")
                         Column(
                             Modifier.weight(1f).heightIn(min = 56.dp).selectable(
                                 selected = selected, role = Role.Tab, onClick = { change(tab) },
@@ -334,8 +348,8 @@ private fun BottomTabs(active: RiderTab, change: (RiderTab) -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(Modifier.fillMaxWidth().height(36.dp).background(
-                                if (selected) C.Pale else C.White, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                                Icon(tab.icon, null, tint = if (selected) C.Navy else C.Muted, modifier = Modifier.size(22.dp))
+                                selectionColor, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                                Icon(tab.icon, null, tint = iconColor, modifier = Modifier.size(22.dp))
                             }
                             Text(stringResource(tab.label),
                                 style = (if (selected) T.Label else T.Supporting).copy(fontSize = 14.sp, lineHeight = 20.sp),

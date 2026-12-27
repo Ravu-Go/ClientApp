@@ -9,6 +9,9 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import tz.co.ravu.rider.MotionSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -404,9 +407,12 @@ internal fun ProductCards(products: List<RideProduct>, chosen: RideProduct?, pas
         val product = products.singleOrNull { it.code == code }
         val enabled = product != null && product.allows(passengers) && !busy
         val name = when (code) { "share" -> "Ravu Share"; "go" -> "Ravu Go"; else -> "Ravu XL" }
-        Surface(onClick = { product?.let(choose) }, enabled = enabled,
-            color = C.White, shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(if (chosen?.code == code) 2.dp else 1.dp, if (chosen?.code == code) C.Blue else C.Line),
+        val selected = chosen?.code == code
+        val background by animateColorAsState(if (selected) C.Pale else C.White, spring(stiffness = 600f), label = "ride selection")
+        val outline by animateColorAsState(if (selected) C.Blue else C.Line, spring(stiffness = 600f), label = "ride outline")
+        MotionSurface(onClick = { product?.let(choose) }, enabled = enabled,
+            color = background, shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(if (selected) 2.dp else 1.dp, outline),
             modifier = Modifier.fillMaxWidth().heightIn(min = 86.dp)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (product == null || product.vehicle == "car") {
