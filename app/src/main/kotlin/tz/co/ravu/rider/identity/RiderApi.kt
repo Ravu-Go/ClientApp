@@ -14,6 +14,7 @@ import tz.co.ravu.rider.booking.*
 import tz.co.ravu.rider.trip.*
 import tz.co.ravu.rider.account.*
 import tz.co.ravu.rider.ecosystem.*
+import tz.co.ravu.rider.orders.*
 import java.util.concurrent.TimeUnit
 
 /** Only constructed from EndpointPolicy in the running app. Tests use a local MockWebServer. */
@@ -40,8 +41,13 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
             429 -> IdentityError.RateLimited
             else -> IdentityError.Unavailable
         }
-        return IdentityException(kind, response.header("Retry-After")?.toLongOrNull()?.coerceIn(0, 3600) ?: 0)
+        return IdentityException(kind, response.header("Retry-After")?.toLongOrNull()?.coerceIn(0, 3600) ?: 0, errorCode(response))
     }
+
+    /** The server's stable error name, when it sent one. Its message is English only, so screens word their own. */
+    private fun errorCode(response: Response): String? = try {
+        (Json.parseToJsonElement(response.peekBody(16_384).string()) as? JsonObject)?.string("error")?.takeIf { it.matches(Regex("[a-z_]{1,60}")) }
+    } catch (_: IllegalArgumentException) { null } catch (_: IOException) { null }
 
     private suspend fun send(method: String, path: String, token: String? = null, body: RequestBody? = null, query: Map<String, String> = emptyMap(), key: String? = null): JsonObject = withContext(Dispatchers.IO) {
         try {
@@ -182,6 +188,26 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         val result=try { send("POST","offers/${checkedId(offer)}/passes",token,key=key).child("data") }
         catch(e:IdentityException) { if(e.reason==IdentityError.Forbidden) throw IdentityException(IdentityError.Invalid); throw e }
         return readPass(result,user,offer)
+    }
+    /** A business that stopped taking orders is refused, not a sign that this rider's session ended. */
+    private suspend fun <T> fromBusiness(call: suspend () -> T): T = try { call() } catch (e: IdentityException) {
+        if (e.reason == IdentityError.Forbidden) throw IdentityException(IdentityError.Invalid, code = e.code ?: "business_unavailable") else throw e
+    }
+    internal suspend fun branches(token: String, shop: String) = fromBusiness { readBranches(send("GET", "shops/${checkedId(shop)}", token).child("data"), shop) }
+    internal suspend fun menu(token: String, shop: String, branch: String) = fromBusiness {
+        readMenu(send("GET", "member/businesses/${checkedId(shop)}/offerings", token, query = mapOf("location_id" to checkedId(branch))).child("data"), shop, branch)
+    }
+    internal suspend fun quoteBasket(token: String, shop: String, branch: String, items: Map<String, Int>, offer: String?) = fromBusiness {
+        readBasketQuote(send("POST", "member/orders/quote", token, basketBody(shop, branch, items, offer).toString().toRequestBody(jsonMedia)).child("data"))
+    }
+    internal suspend fun placeOrder(token: String, draft: OrderDraft, expectedTotal: Long, key: String) = fromBusiness {
+        readOrder(send("POST", "member/orders", token, orderBody(draft, expectedTotal).toString().toRequestBody(jsonMedia), key = key).child("data"))
+    }
+    internal suspend fun orders(token: String) = allPages("member/orders", token).mapNotNull(::readOrderSummary)
+    internal suspend fun order(token: String, reference: String): PartnerOrder {
+        val order = readOrder(send("GET", "member/orders/${checkedReference(reference)}", token).child("data"))
+        if (order.reference != reference) throw IdentityException(IdentityError.BadResponse)
+        return order
     }
     internal suspend fun serviceCategories(token:String):List<String> =
         (send("GET","service-categories",token)["data"] as? JsonArray ?: throw IdentityException(IdentityError.BadResponse)).map { it.jsonPrimitive.content }

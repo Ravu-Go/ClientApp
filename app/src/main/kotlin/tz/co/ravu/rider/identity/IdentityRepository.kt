@@ -154,6 +154,12 @@ class IdentityRepository(private val api: RiderApi, private val storage: Session
     internal suspend fun offers(locale:String)=authorized { api.offers(it.access,locale) }
     internal suspend fun redemptions()=authorized { api.redemptions(it.access,it.userId) }
     internal suspend fun memberPass(offer:String,key:String)=authorized { api.memberPass(it.access,it.userId,offer,key) }
+    internal suspend fun branches(shop: String) = authorized { api.branches(it.access, shop) }
+    internal suspend fun menu(shop: String, branch: String) = authorized { api.menu(it.access, shop, branch) }
+    internal suspend fun quoteBasket(shop: String, branch: String, items: Map<String, Int>, offer: String?) = authorized { api.quoteBasket(it.access, shop, branch, items, offer) }
+    internal suspend fun placeOrder(draft: tz.co.ravu.rider.orders.OrderDraft, expectedTotal: Long, key: String) = authorized { api.placeOrder(it.access, draft, expectedTotal, key) }
+    internal suspend fun orders() = authorized { api.orders(it.access) }
+    internal suspend fun order(reference: String) = authorized { api.order(it.access, reference) }
     internal suspend fun serviceCategories()=authorized { api.serviceCategories(it.access) }
     internal suspend fun providers(category:String)=authorized { api.providers(it.access,category) }
     internal suspend fun serviceRequests()=authorized { api.serviceRequests(it.access,it.userId) }

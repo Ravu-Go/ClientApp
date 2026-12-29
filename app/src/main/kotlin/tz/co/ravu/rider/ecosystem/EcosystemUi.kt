@@ -96,10 +96,14 @@ private class Operation {
     var passKey by remember{mutableStateOf(key())}
     var now by remember{mutableStateOf(Instant.now())}
     var redemptions by remember{mutableStateOf<List<Redemption>?>(null)}
+    var ordering by remember{mutableStateOf<Partner?>(null)}
+    var showOrders by rememberSaveable{mutableStateOf(false)}
     fun load(){run{val currentPartners=repo.partners("");val currentOffers=repo.offers(profile.locale);partners=currentPartners;offers=currentOffers}}
     LaunchedEffect(Unit){load()}
     LaunchedEffect(pass){while(pass!=null){now=Instant.now();delay(1000)}}
     fun back(){if(op.busy)return;when{redemptions!=null->redemptions=null;pass!=null->{pass=null;passKey=key()};selectedOffer!=null->{selectedOffer=null;passKey=key()};selected!=null->selected=null;else->close()}}
+    ordering?.let{partner->tz.co.ravu.rider.orders.OrderFlow(partner,repo,sessionLost){ordering=null};return}
+    if(showOrders){tz.co.ravu.rider.orders.OrdersFlow(repo,sessionLost){showOrders=false};return}
     BackHandler{back()}
     if(selected==null && redemptions==null){
         MarketPage(profile.locale,{back()},{language->
@@ -113,7 +117,7 @@ private class Operation {
                 Action(R.string.retry){load()}
             }else if(data!=null){
                 MarketDirectoryContent(data,offers,search,{if(it.length<=100)search=it},
-                    services=openServices,refresh={load()},history={run{redemptions=repo.redemptions()}},
+                    services=openServices,refresh={load()},history={run{redemptions=repo.redemptions()}},orders={showOrders=true},
                     open={partner->selected=partner;op.error=null})
             }
         }
@@ -146,6 +150,7 @@ private class Operation {
             PartnerPhoto(partner.category,Modifier.fillMaxWidth(),detail=true)
             Gap();Heading(partner.name);Body(partnerCategoryLabel(partner.category));partner.address?.let{Body(it)};Gap()
             if(offer==null){
+                if(partner.shopId!=null){Action(R.string.order_start){ordering=partner};Gap()}
                 Heading(stringResource(R.string.m6_offers));Gap()
                 val active=offers.filter{it.partnerId==partner.id && it.expires.isAfter(Instant.now())}
                 if(active.isEmpty())Body(stringResource(R.string.m6_no_offers))
@@ -218,7 +223,7 @@ private fun photoForCategory(category:String,detail:Boolean=false):Int?=when(cat
     }
 }
 @Composable internal fun MarketDirectoryContent(partners:List<Partner>,offers:List<Offer>,search:String,onSearch:(String)->Unit,
-    services:()->Unit,refresh:()->Unit,history:()->Unit,open:(Partner)->Unit){
+    services:()->Unit,refresh:()->Unit,history:()->Unit,orders:()->Unit,open:(Partner)->Unit){
     OutlinedTextField(search,onSearch,placeholder={Text(stringResource(R.string.m6_search))},singleLine=true,modifier=Modifier.fillMaxWidth())
     Gap()
     BrandCard(Modifier.fillMaxWidth().heightIn(min=112.dp)){
@@ -232,6 +237,8 @@ private fun photoForCategory(category:String,detail:Boolean=false):Int?=when(cat
         FilterChip(selected=true,onClick={onSearch("")},label={Text(stringResource(R.string.m6_all_partners))},modifier=Modifier.weight(1f).heightIn(min=48.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=C.Pale,selectedLabelColor=C.Blue,containerColor=C.Surface,labelColor=C.Ink))
         FilterChip(selected=false,onClick=services,label={Text(stringResource(R.string.services))},modifier=Modifier.weight(1f).heightIn(min=48.dp),colors=FilterChipDefaults.filterChipColors(containerColor=C.Surface,labelColor=C.Ink))
     }
+    // Near the top: this is where the delivery code is, and it is needed at the door.
+    Gap();Secondary(R.string.order_mine,action=orders)
     Gap()
     val now=Instant.now()
     val activeOffers=offers.filter{it.expires.isAfter(now)}

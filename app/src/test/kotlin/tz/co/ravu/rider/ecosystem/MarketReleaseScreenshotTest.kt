@@ -19,7 +19,7 @@ class MarketReleaseScreenshotTest(private val width:Int,private val height:Int,p
         RavuTheme{MarketPage(language,{},{}){
             val partners=listOf(Partner("1","Example Cafe","restaurants","Dar es Salaam",null),Partner("2","Example Grocery","stores","Dar es Salaam",null),Partner("3","Example Pharmacy","pharmacies","Dar es Salaam",null))
             val offers=partners.map{Offer(it.id,it.id,"Example offer","Illustrative terms",Instant.parse("2099-01-01T00:00:00Z"))}
-            MarketDirectoryContent(partners,offers,"",{},{},{},{},{})
+            MarketDirectoryContent(partners,offers,"",{},{},{},{},{},{})
         }}
     }
     companion object{

@@ -15,6 +15,7 @@ Design source: Ravu Client Share Ride App in the authorized Figma workspace. The
 | Notifications and support | 71:375, 71:533, 71:575 | 5 | Read state, preferences, case acknowledgement and replies |
 | Marketplace / pass / offline | 314:11901 | 6–7 | Original isolated category images, live directory, pass and redemptions |
 | Services / requests | 309:11498 | 6–7 | Original illustrations, confirmed-contact consent, quote review |
+| Partner ordering: branch, menu, checkout, order and delivery code | none, uses the existing design tokens | Driver deliveries 1 | Server-priced basket, map pin, live status, code shown only while the order is on its way |
 | Refer & Earn / Account entry | 325:2 | 6–7 | Native sharing, code attribution, server reward status |
 
 Ride-first Home is provisionally adopted. Earlier marketplace-first navigation and Services-first Home remain alternatives pending owner sign-off. Native status and navigation bars are platform-owned. Location is unknown until the rider explicitly obtains or selects a point. The brand pattern uses the exported passenger graphic, while launcher uses the existing white Ravu brand artwork against navy. Local native snapshots in English, Kiswahili and at 200% font size were rendered and inspected against the Home layout. At large font sizes, navigation uses two columns and Explore cards stack. Owner visual sign-off and physical-device acceptance remain pending.
