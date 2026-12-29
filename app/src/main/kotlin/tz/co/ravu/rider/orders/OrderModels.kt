@@ -33,6 +33,8 @@ internal val finishedOrderStatuses = setOf("completed", "rejected", "cancelled",
 
 private fun bad(): Nothing = throw IdentityException(IdentityError.BadResponse)
 private fun JsonObject.money(key: String): Long = string(key)?.toLongOrNull()?.takeIf { it >= 0 } ?: bad()
+/** Benefit titles come in both languages. */
+private fun JsonObject.localized(key: String, locale: String): String = child(key).let { it.string(locale) ?: it.required("en") }
 private fun JsonObject.rows(key: String): List<JsonObject> = (get(key) as? JsonArray ?: bad()).map { it as? JsonObject ?: bad() }
 /** Order times end in "+00:00". Instant.parse only accepts "Z" on older Android versions, and tests on a newer JDK cannot show that. */
 private fun JsonObject.moment(key: String): Instant? = string(key)?.let { value -> runCatching { OffsetDateTime.parse(value).toInstant() }.getOrElse { bad() } }
@@ -46,20 +48,20 @@ internal fun readBranches(shop: JsonObject, shopId: String): List<Branch> {
 }
 
 /** Services and products without a price cannot go in a basket, so they are left out. */
-internal fun readMenu(data: JsonObject, shopId: String, branchId: String): List<MenuItem> {
+internal fun readMenu(data: JsonObject, shopId: String, branchId: String, locale: String): List<MenuItem> {
     if (data.child("business").string("id") != shopId || data.child("location").string("id") != branchId) bad()
     return data.rows("offerings").filter { it.string("kind") == "product" && it.string("price_tzs") != null }.map { row ->
-        val benefit = (row["member_benefit"] as? JsonObject)?.let { Benefit(checkedId(it.required("offer_id")), it.required("title"), it.money("saving_tzs")) }
+        val benefit = (row["member_benefit"] as? JsonObject)?.let { Benefit(checkedId(it.required("offer_id")), it.localized("title", locale), it.money("saving_tzs")) }
         MenuItem(checkedId(row.required("id")), row.required("name"), row.string("category"), row.money("price_tzs"), benefit)
     }
 }
 
 private fun readLines(data: JsonObject) = data.rows("items").map { OrderLine(it.required("name"), it.integer("quantity"), it.money("total_tzs")) }
 
-internal fun readBasketQuote(data: JsonObject): BasketQuote {
+internal fun readBasketQuote(data: JsonObject, locale: String): BasketQuote {
     if (data.string("currency") != "TZS") bad()
     val offer = data["offer"] as? JsonObject
-    return BasketQuote(offer?.let { checkedId(it.required("id")) }, offer?.string("title"), readLines(data), data.money("gross_tzs"), data.money("discount_tzs"), data.money("total_tzs"))
+    return BasketQuote(offer?.let { checkedId(it.required("id")) }, offer?.localized("title", locale), readLines(data), data.money("gross_tzs"), data.money("discount_tzs"), data.money("total_tzs"))
 }
 
 /** Null for a service booking, which this app does not list yet. */
