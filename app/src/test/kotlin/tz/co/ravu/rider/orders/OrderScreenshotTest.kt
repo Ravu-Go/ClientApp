@@ -24,12 +24,13 @@ class OrderScreenshotTest(private val width: Int, private val height: Int, priva
     }
     @Test fun checkout() = paparazzi.snapshot(name = "checkout") {
         IdentityPage(R.string.order_checkout, {}) {
-            CheckoutContent(BasketQuote("5", "Member lunch offer", lines, 15000, 1200, 13800), true, PlacePoint("Mikocheni B, Dar es Salaam", -6.76, 39.24), "Blue gate, second floor", "", true, {}, {}, {}, {}) {}
+            CheckoutContent(BasketQuote("5", "Member lunch offer", lines, 15000, 1200, 13800, DeliveryQuote(3000)), true, PlacePoint("Mikocheni B, Dar es Salaam", -6.76, 39.24), "Blue gate, second floor", "", true, {}, {}, {}, {}, {}) {}
         }
     }
     @Test fun onItsWay() = paparazzi.snapshot(name = "on_its_way") {
         IdentityPage(R.string.order_title, {}) {
-            OrderContent(PartnerOrder("ORD-AB12CD34", "Example Cafe", "Mikocheni", "out_for_delivery", true, "Blue gate, second floor · Mikocheni B", "4821", null, lines, 1200, 13800, Instant.parse("2026-12-29T10:00:00Z")))
+            OrderContent(PartnerOrder("ORD-AB12CD34", "Example Cafe", "Mikocheni", "out_for_delivery", true, "Blue gate, second floor · Mikocheni B", "4821", null, lines, 1200, 13800, Instant.parse("2026-12-29T10:00:00Z"), 3000,
+                OrderDelivery("out", OrderDriver("Juma Ally Mwakasege", "+255700000002", "Boxer BM150, MC123ABC"), PlacePoint("driver", -6.77, 39.25), PlacePoint("dropoff", -6.76, 39.24), 16800)), liveMap = false)
         }
     }
     companion object {

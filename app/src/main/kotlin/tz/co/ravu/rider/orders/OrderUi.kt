@@ -1,5 +1,8 @@
 package tz.co.ravu.rider.orders
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -12,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,6 +31,7 @@ import kotlinx.coroutines.launch
 import tz.co.ravu.rider.R
 import tz.co.ravu.rider.account.formatDate
 import tz.co.ravu.rider.account.tzs
+import tz.co.ravu.rider.booking.LiveRideMap
 import tz.co.ravu.rider.booking.PlacePoint
 import tz.co.ravu.rider.booking.PlaceRow
 import tz.co.ravu.rider.booking.PointPicker
@@ -39,6 +44,8 @@ import tz.co.ravu.rider.designsystem.RavuColors as C
 import tz.co.ravu.rider.designsystem.RavuType as T
 
 private const val REFRESH_MS = 20_000L
+/** While a driver is on the way, their place on the map should keep up. */
+private const val DRIVER_REFRESH_MS = 8_000L
 
 private class OrderOperation {
     var busy by mutableStateOf(false)
@@ -138,11 +145,14 @@ internal fun OrderFlow(partner: Partner, repo: IdentityRepository, sessionLost: 
     }
     suspend fun price(at: Branch) {
         val offer = bestOffer(menu.orEmpty(), basket)
-        quote = try { repo.quoteBasket(shop, at.id, basket, offer, locale) } catch (e: IdentityException) {
+        val to = pin.takeIf { delivery }
+        quote = try { repo.quoteBasket(shop, at.id, basket, offer, to, locale) } catch (e: IdentityException) {
             // A benefit can have its own conditions, such as a minimum spend. The order itself is still fine without it.
-            if (offer != null && e.code?.startsWith("offer_") == true) repo.quoteBasket(shop, at.id, basket, null, locale) else throw e
+            if (offer != null && e.code?.startsWith("offer_") == true) repo.quoteBasket(shop, at.id, basket, null, to, locale) else throw e
         }
     }
+    /** The fee belongs to the old place, so it goes before the new one is asked for. */
+    fun reprice() { quote = quote?.copy(delivery = null); branch?.let { at -> run { price(at) } } }
     fun back() {
         if (op.busy) return
         op.error = null
@@ -160,7 +170,7 @@ internal fun OrderFlow(partner: Partner, repo: IdentityRepository, sessionLost: 
     val at = branch
     val draft = if (at == null) null else OrderDraft(shop, at.id, basket, shown?.offerId, pin.takeIf { delivery }, directions, notes)
     // One key for one exact order, so a retry after a lost reply returns that order instead of placing a second one.
-    val key = remember(draft, shown?.total) { UUID.randomUUID().toString() }
+    val key = remember(draft, shown?.total, shown?.delivery) { UUID.randomUUID().toString() }
 
     IdentityPage(if (step == OrderStep.Checkout) R.string.order_checkout else R.string.order_start, { back() }) {
         Heading(partner.name)
@@ -180,15 +190,15 @@ internal fun OrderFlow(partner: Partner, repo: IdentityRepository, sessionLost: 
                 run { price(requireNotNull(at)); places = try { repo.savedPlaces() } catch (e: IdentityException) { if (e.endsSession()) throw e else emptyList() }; step = OrderStep.Checkout }
             }
             OrderStep.Checkout -> if (shown != null && draft != null) CheckoutContent(shown, delivery, pin, directions, notes, !op.busy,
-                { delivery = it }, { picking = true }, { directions = it }, { notes = it }) {
+                { delivery = it; if (it && pin != null) reprice() }, { picking = true }, { directions = it }, { notes = it }, { reprice() }) {
                 run {
-                    try { placed = repo.placeOrder(draft, shown.total, key).reference }
+                    try { placed = repo.placeOrder(draft, shown.total, shown.delivery?.fee, key).reference }
                     catch (e: IdentityException) { if (e.code == "price_changed") price(requireNotNull(at)); throw e }
                 }
             }
         }
     }
-    if (picking) PointPicker(places, { pin = it; picking = false }, { picking = false })
+    if (picking) PointPicker(places, { pin = it; picking = false; reprice() }, { picking = false })
 }
 
 @Composable
@@ -229,7 +239,7 @@ private fun MenuRow(item: MenuItem, quantity: Int, enabled: Boolean, change: (In
 
 @Composable
 internal fun ColumnScope.CheckoutContent(quote: BasketQuote, delivery: Boolean, pin: PlacePoint?, directions: String, notes: String, enabled: Boolean,
-                                         setDelivery: (Boolean) -> Unit, pickPin: () -> Unit, setDirections: (String) -> Unit, setNotes: (String) -> Unit, place: () -> Unit) {
+                                         setDelivery: (Boolean) -> Unit, pickPin: () -> Unit, setDirections: (String) -> Unit, setNotes: (String) -> Unit, askFee: () -> Unit, place: () -> Unit) {
     Choice(stringResource(R.string.order_delivery), stringResource(R.string.order_delivery_help), delivery, enabled) { setDelivery(true) }
     Choice(stringResource(R.string.order_collection), stringResource(R.string.order_collection_help), !delivery, enabled) { setDelivery(false) }
     if (delivery) {
@@ -241,9 +251,18 @@ internal fun ColumnScope.CheckoutContent(quote: BasketQuote, delivery: Boolean, 
     quote.lines.forEach { Amount("${it.quantity} × ${it.name}", tzs(it.total)) }
     if (quote.discount > 0) Amount(quote.offerTitle ?: stringResource(R.string.order_saving), stringResource(R.string.order_saved, tzs(quote.discount)))
     HorizontalDivider(Modifier.padding(vertical = 8.dp), color = C.Line)
-    Amount(stringResource(R.string.order_total), tzs(quote.total), true)
-    Body(stringResource(if (delivery) R.string.order_pay_delivery else R.string.order_pay_collection)); Gap()
-    IdentityButton(R.string.order_place, enabled && (!delivery || (pin != null && directions.trim().length >= MIN_DIRECTIONS)), place)
+    val fee = quote.delivery?.fee.takeIf { delivery }
+    Amount(stringResource(R.string.order_total), tzs(quote.total), fee == null)
+    if (fee != null) { Amount(stringResource(R.string.order_fee), tzs(fee)); Amount(stringResource(R.string.order_cash), tzs(quote.total + fee), true) }
+    Body(stringResource(when {
+        !delivery -> R.string.order_pay_collection
+        pin == null -> R.string.order_fee_pin
+        quote.delivery == null -> R.string.order_fee_checking
+        fee == null -> R.string.order_pay_delivery
+        else -> R.string.order_pay_driver
+    })); Gap()
+    if (delivery && pin != null && quote.delivery == null) { IdentityButton(R.string.order_fee_ask, enabled, askFee); Gap(8) }
+    IdentityButton(R.string.order_place, enabled && (!delivery || (pin != null && quote.delivery != null && directions.trim().length >= MIN_DIRECTIONS)), place)
     Gap()
 }
 
@@ -261,6 +280,17 @@ internal fun orderStatus(status: String): Int = when (status) {
     else -> R.string.order_status_other
 }
 
+/** A driver's progress says more than the order's own status while they are on it. */
+@StringRes
+private fun progress(order: PartnerOrder): Int = when (order.driver?.status) {
+    "searching" -> R.string.order_driver_searching
+    "accepted" -> R.string.order_driver_accepted
+    "at_shop" -> R.string.order_driver_at_shop
+    "at_client" -> R.string.order_driver_at_client
+    "returning" -> R.string.order_driver_returning
+    else -> orderStatus(order.status)
+}
+
 @Composable
 internal fun OrderPage(reference: String, repo: IdentityRepository, sessionLost: () -> Unit, close: () -> Unit) {
     var order by remember(reference) { mutableStateOf<PartnerOrder?>(null) }
@@ -275,7 +305,7 @@ internal fun OrderPage(reference: String, repo: IdentityRepository, sessionLost:
                     if (e.endsSession()) { sessionLost(); return@repeatOnLifecycle }
                     error = e.reason
                 }
-                delay(REFRESH_MS)
+                delay(if (order?.driver?.driver != null) DRIVER_REFRESH_MS else REFRESH_MS)
             }
         }
     }
@@ -289,14 +319,14 @@ internal fun OrderPage(reference: String, repo: IdentityRepository, sessionLost:
 }
 
 @Composable
-internal fun ColumnScope.OrderContent(order: PartnerOrder) {
+internal fun ColumnScope.OrderContent(order: PartnerOrder, liveMap: Boolean = true) {
     val locale = LocalConfiguration.current.locales[0]
     Heading(order.business)
     Body(listOfNotNull(order.reference, order.branch, formatDate(order.createdAt, locale)).joinToString(" · ")); Gap(12)
     Surface(color = C.Pale, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(if (order.status == "completed") RavuIcons.Check else RavuIcons.Clock, null, tint = C.Blue)
-            Text(stringResource(orderStatus(order.status)), style = T.Emphasis, color = C.Ink)
+            Text(stringResource(progress(order)), style = T.Emphasis, color = C.Ink)
         }
     }
     Gap(12)
@@ -309,7 +339,12 @@ internal fun ColumnScope.OrderContent(order: PartnerOrder) {
             }
         }
         Gap()
-    } else if (order.delivery && order.status !in finishedOrderStatuses) { Body(stringResource(R.string.order_code_later)); Gap() }
+    } else if (order.delivery && order.status !in finishedOrderStatuses && order.driver?.status != "returning") { Body(stringResource(R.string.order_code_later)); Gap() }
+    order.driver?.let { trip ->
+        trip.driver?.let { DriverRow(it); Gap(12) }
+        if (trip.status == "out" && trip.position != null) { LiveRideMap(null, trip.dropoff, emptyList(), enabled = liveMap, driver = trip.position); Body(stringResource(R.string.order_driver_map)); Gap(12) }
+        if (trip.status in comingDeliveryStatuses) { Amount(stringResource(R.string.order_cash), tzs(trip.cash), true); Body(stringResource(R.string.order_pay_driver)); Gap() }
+    }
     order.confirmedAt?.let { Body(stringResource(R.string.order_confirmed, formatDate(it, locale))); Gap() }
     Text(stringResource(if (order.delivery) R.string.order_delivery else R.string.order_collection), style = T.Label, color = C.Ink)
     if (order.delivery) order.address?.let { Body(it) }
@@ -318,7 +353,23 @@ internal fun ColumnScope.OrderContent(order: PartnerOrder) {
     if (order.discount > 0) Amount(stringResource(R.string.order_saving), stringResource(R.string.order_saved, tzs(order.discount)))
     HorizontalDivider(Modifier.padding(vertical = 8.dp), color = C.Line)
     Amount(stringResource(R.string.order_total), tzs(order.total), true)
+    order.fee?.let { Amount(stringResource(R.string.order_fee), tzs(it)) }
     Gap()
+}
+
+@Composable
+private fun DriverRow(driver: OrderDriver) {
+    val context = LocalContext.current
+    Surface(color = C.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, C.Line), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) { Text(driver.name, style = T.Emphasis, color = C.Ink); if (driver.vehicle.isNotBlank()) Body(driver.vehicle) }
+            driver.phone?.takeIf { it.matches(Regex("[+0-9]{7,16}")) }?.let { number ->
+                Surface(color = C.Pale, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(56.dp, 48.dp), onClick = { try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) } catch (_: ActivityNotFoundException) { /* No dialler on this device. */ } }) {
+                    Box(contentAlignment = Alignment.Center) { Icon(RavuIcons.Phone, stringResource(R.string.order_driver_call), tint = C.Blue) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
