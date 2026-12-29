@@ -72,14 +72,21 @@ private object MapTiles {
         }
 }
 
+/** The closest zoom that keeps both points in view. */
+internal fun zoomToFit(a: PlacePoint, b: PlacePoint): Int {
+    val span = maxOf(kotlin.math.abs(a.latitude - b.latitude), kotlin.math.abs(a.longitude - b.longitude), 0.0001)
+    return (15 - ceil(kotlin.math.log2(span / 0.007)).toInt()).coerceIn(8, 15)
+}
+
+/** [driver] is a moving vehicle, drawn darker than the fixed points; the map follows it. */
 @Composable
-internal fun LiveRideMap(pickup: PlacePoint?, destination: PlacePoint?, route: List<PlacePoint>, enabled: Boolean = true, onPick: ((PlacePoint) -> Unit)? = null, mapHeight: androidx.compose.ui.unit.Dp = 220.dp) {
+internal fun LiveRideMap(pickup: PlacePoint?, destination: PlacePoint?, route: List<PlacePoint>, enabled: Boolean = true, onPick: ((PlacePoint) -> Unit)? = null, mapHeight: androidx.compose.ui.unit.Dp = 220.dp, driver: PlacePoint? = null) {
     val context = LocalContext.current
-    val points = listOfNotNull(pickup, destination) + route
+    val points = listOfNotNull(pickup, destination, driver) + route
     val centralLat = if (points.isEmpty()) -6.7924 else points.map { it.latitude }.average()
     val centralLon = if (points.isEmpty()) 39.2083 else points.map { it.longitude }.average()
-    var zoom by remember(pickup, destination) { mutableIntStateOf(if (destination == null) 15 else 12) }
-    var center by remember(pickup, destination) { mutableStateOf(centralLat to centralLon) }
+    var zoom by remember(pickup, destination, driver) { mutableIntStateOf(if (destination == null) 15 else if (driver != null) zoomToFit(driver, destination) else 12) }
+    var center by remember(pickup, destination, driver) { mutableStateOf(centralLat to centralLon) }
     val projected = tilePoint(center.first, center.second, zoom)
     val left = floor(projected.first).toInt() - 1
     val top = floor(projected.second).toInt() - 1
@@ -108,6 +115,7 @@ internal fun LiveRideMap(pickup: PlacePoint?, destination: PlacePoint?, route: L
                 }
                 route.zipWithNext().forEach { (a,b) -> drawLine(C.Blue, screen(a), screen(b), strokeWidth = 4.dp.toPx()) }
                 listOfNotNull(pickup, destination).forEach { drawCircle(C.Blue, 6.dp.toPx(), screen(it)); drawCircle(C.White, 2.dp.toPx(), screen(it)) }
+                driver?.let { drawCircle(C.White, 11.dp.toPx(), screen(it)); drawCircle(C.Navy, 9.dp.toPx(), screen(it)) }
             }
             if (tiles.isEmpty()) Text(stringResource(R.string.booking_map_unavailable), modifier = Modifier.align(Alignment.Center), color = C.Muted, style = T.Supporting)
             Text("© OpenStreetMap contributors", color = C.Ink, style = T.Tag, modifier = Modifier.align(Alignment.BottomEnd).background(C.White).padding(4.dp))

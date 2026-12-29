@@ -197,11 +197,11 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
     internal suspend fun menu(token: String, shop: String, branch: String, locale: String) = fromBusiness {
         readMenu(send("GET", "member/businesses/${checkedId(shop)}/offerings", token, query = mapOf("location_id" to checkedId(branch))).child("data"), shop, branch, locale)
     }
-    internal suspend fun quoteBasket(token: String, shop: String, branch: String, items: Map<String, Int>, offer: String?, locale: String) = fromBusiness {
-        readBasketQuote(send("POST", "member/orders/quote", token, basketBody(shop, branch, items, offer).toString().toRequestBody(jsonMedia)).child("data"), locale)
+    internal suspend fun quoteBasket(token: String, shop: String, branch: String, items: Map<String, Int>, offer: String?, pin: PlacePoint?, locale: String) = fromBusiness {
+        readBasketQuote(send("POST", "member/orders/quote", token, quoteBody(shop, branch, items, offer, pin).toString().toRequestBody(jsonMedia)).child("data"), locale)
     }
-    internal suspend fun placeOrder(token: String, draft: OrderDraft, expectedTotal: Long, key: String) = fromBusiness {
-        readOrder(send("POST", "member/orders", token, orderBody(draft, expectedTotal).toString().toRequestBody(jsonMedia), key = key).child("data"))
+    internal suspend fun placeOrder(token: String, draft: OrderDraft, expectedTotal: Long, expectedFee: Long?, key: String) = fromBusiness {
+        readOrder(send("POST", "member/orders", token, orderBody(draft, expectedTotal, expectedFee).toString().toRequestBody(jsonMedia), key = key).child("data"))
     }
     internal suspend fun orders(token: String) = allPages("member/orders", token).mapNotNull(::readOrderSummary)
     internal suspend fun order(token: String, reference: String): PartnerOrder {

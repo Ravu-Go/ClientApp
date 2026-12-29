@@ -32,27 +32,27 @@ class OrderContractTest {
     @Test fun orderSendsChoicesPinAndShownTotalButNeverPrices() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(json(order("pending", "null"), 201))
-            assertEquals("ORD-AB12CD34", repo(server).placeOrder(draft, 12000, "order-key-1").reference)
+            assertEquals("ORD-AB12CD34", repo(server).placeOrder(draft, 12000, 3000, "order-key-1").reference)
             val request = server.takeRequest()
             assertEquals("/api/v1/member/orders", request.path)
             assertEquals("order-key-1", request.getHeader("Idempotency-Key"))
             assertEquals(obj("""{"shop_id":7,"location_id":3,"items":[{"offering_id":9,"quantity":2}],"fulfilment":"delivery","delivery_address":"Blue gate · Mikocheni B",
-                "delivery_latitude":-6.76,"delivery_longitude":39.24,"expected_total_tzs":12000}"""), obj(request.body.readUtf8()))
+                "delivery_latitude":-6.76,"delivery_longitude":39.24,"expected_total_tzs":12000,"expected_delivery_fee_tzs":3000}"""), obj(request.body.readUtf8()))
         }
     }
 
     @Test fun collectionSendsNoAddressOrPin() {
-        val body = orderBody(draft.copy(pin = null, notes = " No onions "), 12000)
+        val body = orderBody(draft.copy(pin = null, notes = " No onions "), 12000, null)
         assertEquals("collection", body["fulfilment"]!!.jsonPrimitive.content)
         assertEquals("No onions", body["notes"]!!.jsonPrimitive.content)
-        assertTrue(body.keys.none { it.startsWith("delivery_") })
+        assertTrue(body.keys.none { "delivery_" in it })
     }
 
     @Test fun refusalKeepsTheServersReasonAndTheSession() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(refused(409, "price_changed"))
             server.enqueue(refused(403, "forbidden"))
-            val changed = runCatching { repo(server).placeOrder(draft, 1, "order-key-2") }.exceptionOrNull() as IdentityException
+            val changed = runCatching { repo(server).placeOrder(draft, 1, null, "order-key-2") }.exceptionOrNull() as IdentityException
             assertEquals("price_changed", changed.code)
             // A closed business must not sign the rider out, which is what a 403 means elsewhere.
             val closed = runCatching { repo(server).branches("7") }.exceptionOrNull() as IdentityException
@@ -85,6 +85,41 @@ class OrderContractTest {
             "items":[{"offering_id":1,"name":"Pilau","quantity":1,"unit_price_tzs":6000,"discount_tzs":600,"total_tzs":5400}],"gross_tzs":6000,"discount_tzs":600,"total_tzs":5400,"currency":"TZS"}"""), "sw")
         assertEquals("Punguzo 10%", quote.offerTitle)
         assertEquals(5400L, quote.total)
+    }
+
+    private fun quote(delivery: String) = readBasketQuote(obj("""{"offer":null,"items":[],"gross_tzs":6000,"discount_tzs":0,"total_tzs":6000,"currency":"TZS","delivery":$delivery}"""), "en")
+
+    @Test fun quoteTellsAFeeFromNoDriverFromNotAsked() {
+        assertEquals(DeliveryQuote(3000), quote("""{"available":true,"reason":null,"fee_tzs":3000,"vehicle_type":"motorcycle","distance_meters":2400,"duration_seconds":480}""").delivery)
+        assertEquals(DeliveryQuote(null), quote("""{"available":false,"reason":"too_far","fee_tzs":null}""").delivery)
+        assertNull(quote("null").delivery)
+        val asked = quoteBody("7", "3", mapOf("9" to 2), null, draft.pin)
+        assertEquals("delivery", asked["fulfilment"]!!.jsonPrimitive.content)
+        assertEquals(basketBody("7", "3", mapOf("9" to 2), null), quoteBody("7", "3", mapOf("9" to 2), null, null))
+        // The server records no fee when the member was shown none.
+        assertEquals(JsonNull, orderBody(draft, 12000, null)["expected_delivery_fee_tzs"])
+    }
+
+    @Test fun orderFollowsItsDriver() {
+        fun with(delivery: String) = readOrder(JsonObject(obj(order()) + obj("""{"delivery_fee_tzs":3000,"delivery":$delivery}""")))
+        val out = with("""{"id":1,"status":"out","driver":{"name":"Juma Ally","phone":"+255700000002","vehicle_type":"motorcycle","vehicle_make":"Boxer","vehicle_model":"BM150","vehicle_plate":"MC123ABC"},
+            "position":{"latitude":-6.77,"longitude":39.25,"accuracy_meters":12,"position_at":"2026-12-29T10:00:00Z"},"pickup":{"latitude":-6.8,"longitude":39.2},"dropoff":{"latitude":-6.76,"longitude":39.24},"cash_to_collect_tzs":15000}""")
+        assertEquals(3000L, out.fee)
+        assertEquals(OrderDriver("Juma Ally", "+255700000002", "Boxer BM150, MC123ABC"), out.driver?.driver)
+        assertEquals(-6.77, out.driver!!.position!!.latitude, 0.0)
+        assertEquals(15000L, out.driver.cash)
+        val searching = with("""{"id":1,"status":"searching","driver":null,"position":null,"dropoff":{"latitude":-6.76,"longitude":39.24},"cash_to_collect_tzs":15000}""")
+        assertNull(searching.driver?.driver)
+        assertNull(with("null").driver)
+        assertNull(readOrder(obj(order())).fee)
+    }
+
+    @Test fun mapKeepsTheDriverAndTheClientInView() {
+        val home = PlacePoint("home", -6.76, 39.24)
+        fun zoom(offset: Double) = tz.co.ravu.rider.booking.zoomToFit(home, PlacePoint("driver", -6.76 + offset, 39.24))
+        assertEquals(15, zoom(0.0))
+        assertEquals(14, zoom(0.01))
+        assertEquals(12, zoom(0.05))
     }
 
     @Test fun basketRespectsTheServersLimitsAndPicksTheBestBenefit() {
