@@ -3,10 +3,10 @@ package tz.co.ravu.rider.orders
 import kotlinx.serialization.json.*
 import tz.co.ravu.rider.booking.PlacePoint
 import tz.co.ravu.rider.booking.integer
-import tz.co.ravu.rider.ecosystem.date
 import tz.co.ravu.rider.identity.*
 import tz.co.ravu.rider.trip.checkedId
 import java.time.Instant
+import java.time.OffsetDateTime
 
 internal data class Branch(val id: String, val label: String, val address: String?)
 internal data class Benefit(val offerId: String, val title: String, val saving: Long)
@@ -34,7 +34,9 @@ internal val finishedOrderStatuses = setOf("completed", "rejected", "cancelled",
 private fun bad(): Nothing = throw IdentityException(IdentityError.BadResponse)
 private fun JsonObject.money(key: String): Long = string(key)?.toLongOrNull()?.takeIf { it >= 0 } ?: bad()
 private fun JsonObject.rows(key: String): List<JsonObject> = (get(key) as? JsonArray ?: bad()).map { it as? JsonObject ?: bad() }
-private fun JsonObject.time(key: String): Instant = date(key) ?: bad()
+/** Order times end in "+00:00". Instant.parse only accepts "Z" on older Android versions, and tests on a newer JDK cannot show that. */
+private fun JsonObject.moment(key: String): Instant? = string(key)?.let { value -> runCatching { OffsetDateTime.parse(value).toInstant() }.getOrElse { bad() } }
+private fun JsonObject.time(key: String): Instant = moment(key) ?: bad()
 internal fun checkedReference(value: String): String = value.takeIf { it.matches(Regex("[A-Z]{3}-[A-Z0-9]{8}")) } ?: bad()
 
 /** Branches come primary first. */
@@ -71,7 +73,7 @@ internal fun readOrder(data: JsonObject): PartnerOrder {
     val code = data.string("delivery_code")
     if (code != null && !code.matches(Regex("[0-9]{4}"))) bad()
     return PartnerOrder(checkedReference(data.required("reference")), data.child("business").required("name"), (data["location"] as? JsonObject)?.string("label"),
-        data.required("status"), data.string("fulfilment") == "delivery", data.string("delivery_address"), code, data.date("delivery_confirmed_at"),
+        data.required("status"), data.string("fulfilment") == "delivery", data.string("delivery_address"), code, data.moment("delivery_confirmed_at"),
         readLines(data), data.money("discount_tzs"), data.money("total_tzs"), data.time("created_at"))
 }
 

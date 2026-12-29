@@ -63,6 +63,7 @@ class OrderContractTest {
 
     @Test fun codeIsReadOnlyInItsExactShape() {
         assertEquals("4821", readOrder(obj(order())).code)
+        assertEquals(now, readOrder(obj(order())).createdAt)
         assertNull(readOrder(obj(order("preparing", "null"))).code)
         assertThrows(IdentityException::class.java) { readOrder(obj(order(code = "\"48\""))) }
     }
