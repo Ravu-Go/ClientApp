@@ -5,7 +5,7 @@ import java.time.Instant
 
 enum class IdentityError { Network, Unconfigured, Invalid, Unauthorized, Forbidden, RateLimited, Unavailable, BadResponse, SessionLost, Storage }
 
-class IdentityException(val reason: IdentityError, val retryAfter: Long = 0) : Exception(reason.name)
+class IdentityException(val reason: IdentityError, val retryAfter: Long = 0, val code: String? = null) : Exception(reason.name)
 
 fun normalizePhone(input: String): String? {
     val value = input.trim().replace(Regex("[ ()-]"), "")

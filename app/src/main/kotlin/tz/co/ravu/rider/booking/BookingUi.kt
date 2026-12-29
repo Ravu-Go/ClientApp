@@ -307,7 +307,7 @@ internal fun DestinationFields(pickup: PlacePoint?, destination: PlacePoint?, pa
 }
 
 @Composable
-private fun PlaceRow(label: String, address: String, enabled: Boolean, select: () -> Unit) {
+internal fun PlaceRow(label: String, address: String, enabled: Boolean, select: () -> Unit) {
     Surface(onClick = select, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
         color = C.White, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, C.Line)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -322,7 +322,7 @@ private fun PlaceRow(label: String, address: String, enabled: Boolean, select: (
 }
 
 @Composable
-private fun PointPicker(saved: List<SavedPlace>, select: (PlacePoint) -> Unit, close: () -> Unit) {
+internal fun PointPicker(saved: List<SavedPlace>, select: (PlacePoint) -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
