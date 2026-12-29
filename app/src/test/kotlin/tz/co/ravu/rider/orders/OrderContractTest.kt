@@ -70,13 +70,21 @@ class OrderContractTest {
 
     @Test fun menuKeepsOnlyPricedProductsOfTheAskedBranch() {
         val data = obj("""{"business":{"id":7,"name":"x"},"location":{"id":3,"label":"y"},"offerings":[
-            {"id":1,"kind":"product","name":"Pilau","category":"meals","price_tzs":6000,"member_benefit":{"offer_id":5,"title":"10% off","saving_tzs":600}},
+            {"id":1,"kind":"product","name":"Pilau","category":"meals","price_tzs":6000,"member_benefit":{"offer_id":5,"title":{"en":"10% off","sw":"Punguzo 10%"},"saving_tzs":600}},
             {"id":2,"kind":"product","name":"No price","category":null,"price_tzs":null,"member_benefit":null},
             {"id":3,"kind":"service","name":"Catering","category":null,"price_tzs":9000,"member_benefit":null}]}""")
-        val item = readMenu(data, "7", "3").single()
+        val item = readMenu(data, "7", "3", "sw").single()
         assertEquals("Pilau", item.name)
         assertEquals(600L, item.benefit?.saving)
-        assertThrows(IdentityException::class.java) { readMenu(data, "7", "4") }
+        assertEquals("Punguzo 10%", item.benefit?.title)
+        assertThrows(IdentityException::class.java) { readMenu(data, "7", "4", "sw") }
+    }
+
+    @Test fun quoteReadsTheBenefitInTheRidersLanguage() {
+        val quote = readBasketQuote(obj("""{"business":{"id":7,"name":"x"},"location":{"id":3,"label":"y"},"offer":{"id":5,"title":{"en":"10% off","sw":"Punguzo 10%"}},
+            "items":[{"offering_id":1,"name":"Pilau","quantity":1,"unit_price_tzs":6000,"discount_tzs":600,"total_tzs":5400}],"gross_tzs":6000,"discount_tzs":600,"total_tzs":5400,"currency":"TZS"}"""), "sw")
+        assertEquals("Punguzo 10%", quote.offerTitle)
+        assertEquals(5400L, quote.total)
     }
 
     @Test fun basketRespectsTheServersLimitsAndPicksTheBestBenefit() {

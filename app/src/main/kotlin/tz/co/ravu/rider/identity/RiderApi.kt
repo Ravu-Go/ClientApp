@@ -194,11 +194,11 @@ class RiderApi(private val base: HttpUrl?, client: OkHttpClient = OkHttpClient()
         if (e.reason == IdentityError.Forbidden) throw IdentityException(IdentityError.Invalid, code = e.code ?: "business_unavailable") else throw e
     }
     internal suspend fun branches(token: String, shop: String) = fromBusiness { readBranches(send("GET", "shops/${checkedId(shop)}", token).child("data"), shop) }
-    internal suspend fun menu(token: String, shop: String, branch: String) = fromBusiness {
-        readMenu(send("GET", "member/businesses/${checkedId(shop)}/offerings", token, query = mapOf("location_id" to checkedId(branch))).child("data"), shop, branch)
+    internal suspend fun menu(token: String, shop: String, branch: String, locale: String) = fromBusiness {
+        readMenu(send("GET", "member/businesses/${checkedId(shop)}/offerings", token, query = mapOf("location_id" to checkedId(branch))).child("data"), shop, branch, locale)
     }
-    internal suspend fun quoteBasket(token: String, shop: String, branch: String, items: Map<String, Int>, offer: String?) = fromBusiness {
-        readBasketQuote(send("POST", "member/orders/quote", token, basketBody(shop, branch, items, offer).toString().toRequestBody(jsonMedia)).child("data"))
+    internal suspend fun quoteBasket(token: String, shop: String, branch: String, items: Map<String, Int>, offer: String?, locale: String) = fromBusiness {
+        readBasketQuote(send("POST", "member/orders/quote", token, basketBody(shop, branch, items, offer).toString().toRequestBody(jsonMedia)).child("data"), locale)
     }
     internal suspend fun placeOrder(token: String, draft: OrderDraft, expectedTotal: Long, key: String) = fromBusiness {
         readOrder(send("POST", "member/orders", token, orderBody(draft, expectedTotal).toString().toRequestBody(jsonMedia), key = key).child("data"))

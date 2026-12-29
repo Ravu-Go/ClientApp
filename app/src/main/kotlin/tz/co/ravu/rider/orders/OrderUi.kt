@@ -111,6 +111,7 @@ private enum class OrderStep { Branch, Menu, Checkout }
 internal fun OrderFlow(partner: Partner, repo: IdentityRepository, sessionLost: () -> Unit, close: () -> Unit) {
     val shop = partner.shopId ?: return
     val (op, run) = rememberOrderOperation(sessionLost)
+    val locale = LocalConfiguration.current.locales[0].language
     var branches by remember { mutableStateOf<List<Branch>?>(null) }
     var branch by remember { mutableStateOf<Branch?>(null) }
     var menu by remember { mutableStateOf<List<MenuItem>?>(null) }
@@ -126,20 +127,20 @@ internal fun OrderFlow(partner: Partner, repo: IdentityRepository, sessionLost: 
     var placed by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun open(choice: Branch) = run {
-        menu = repo.menu(shop, choice.id)
+        menu = repo.menu(shop, choice.id, locale)
         if (branch?.id != choice.id) { basket = emptyMap(); quote = null }
         branch = choice; step = OrderStep.Menu
     }
     fun load() = run {
         val found = repo.branches(shop)
         branches = found
-        found.singleOrNull()?.let { only -> menu = repo.menu(shop, only.id); branch = only; step = OrderStep.Menu }
+        found.singleOrNull()?.let { only -> menu = repo.menu(shop, only.id, locale); branch = only; step = OrderStep.Menu }
     }
     suspend fun price(at: Branch) {
         val offer = bestOffer(menu.orEmpty(), basket)
-        quote = try { repo.quoteBasket(shop, at.id, basket, offer) } catch (e: IdentityException) {
+        quote = try { repo.quoteBasket(shop, at.id, basket, offer, locale) } catch (e: IdentityException) {
             // A benefit can have its own conditions, such as a minimum spend. The order itself is still fine without it.
-            if (offer != null && e.code?.startsWith("offer_") == true) repo.quoteBasket(shop, at.id, basket, null) else throw e
+            if (offer != null && e.code?.startsWith("offer_") == true) repo.quoteBasket(shop, at.id, basket, null, locale) else throw e
         }
     }
     fun back() {
